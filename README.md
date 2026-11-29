@@ -209,11 +209,12 @@ npx skills add johanruizb/custom-skills --skill fork-pr --global
 
 Full-stack Django ORM query optimization grounded in measured SQL counts, execution plans, and hydration cost — while preserving external response contracts without pagination. Built for APIs and jobs consumed by external apps (including other languages) where changing cardinality or wrapping arrays in a paginated envelope would break callers.
 
-Measures multi-row baselines first (`CaptureQueriesContext`, duplicate detection, `EXPLAIN`), traces every lazy evaluation trigger across views, DRF serializers, Django Admin, templates, properties, and signals, applies contract-preserving optimizations in impact order (round-trip elimination, SQL pushdown, column projection, bulk writes, and `EXPLAIN`-backed indexes with lock-safe migrations), and verifies output parity plus `assertNumQueries` regression guards before reporting the before/after ledger.
+Routes bare invocations through a deterministic intake catalog (`optimize`, `propose`, or `audit` + exact target scope) and message invocations straight into execution. Measures multi-row baselines first (`CaptureQueriesContext`, duplicate detection, `EXPLAIN`), traces every lazy evaluation trigger across views, DRF serializers, Django Admin, templates, properties, and signals, applies contract-preserving optimizations in impact order (round-trip elimination, SQL pushdown, column projection, bulk writes, and `EXPLAIN`-backed indexes with lock-safe migrations), and verifies output parity plus `assertNumQueries` regression guards before reporting the before/after ledger.
 
 **Structure:**
 
-- `SKILL.md`: Contract invariant, five-phase workflow (`Orient → Measure → Trace → Optimize → Verify`), pitfalls, and checklist
+- `SKILL.md`: Contract invariant, Phase 0 routing (bare intake vs direct message), five-phase workflow (`Orient → Measure → Trace → Optimize → Verify`), pitfalls, and checklist
+- `references/intake-questions.md`: Canonical questions, options, order, and approvals for bare invocations, missing-target prompts, and `propose`-mode confirmations
 - `references/orm-patterns.md`: Relation loading, SQL pushdown (`Subquery`, `Exists`, `FilteredRelation`, `Window`), projection, bulk writes, and semantic traps
 - `references/surface-traps.md`: DRF serializers/permissions/filters, Django Admin, templates, model `@property`/`__str__`, signals, and GraphQL
 - `references/profiling-and-indexes.md`: `CaptureQueriesContext` and `EXPLAIN` recipes, ESR/partial/covering/GIN index design, and `AddIndexConcurrently` migrations
@@ -224,7 +225,7 @@ Measures multi-row baselines first (`CaptureQueriesContext`, duplicate detection
 npx skills add johanruizb/custom-skills --skill django-orm-optimization --global
 ```
 
-**Usage:** Ask the agent to optimize a slow Django endpoint, serializer, view, admin view, or job, or to eliminate N+1 queries. It profiles on multi-row data first, optimizes SQL and hydration while keeping the full-set response contract intact, adds `assertNumQueries` guards, and reports a verified before/after ledger.
+**Usage:** Invoke with a target/message (e.g., optimize a slow Django endpoint, serializer, view, admin view, or job, or audit N+1 queries) to jump straight into profiling and optimization/reporting, or invoke bare (`/django-orm-optimization`) to pick the execution mode and target scope through a fixed question catalog before touching any code.
 
 ## Requirements
 
