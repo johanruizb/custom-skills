@@ -57,14 +57,6 @@ Grouped by category, in priority order. Each finding carries the full `reference
 - Findings: [resolved finding IDs]
 - Risky findings: [included | excluded | none]
 
-### Isolation
-
-- Strategy: [worktree | in-place | audit-only]
-- Worktree: [path or n/a]
-- Branch: [branch (standard: `code-health/audit-<mode>-YYYYMMDD-HHMMSS`) or n/a]
-- Base: [ref @ commit or n/a]
-- Primary worktree: no source changes (verified with `git status --porcelain`; audit state file excepted) or in-place approved
-
 | ID | Title | Files | Change | Validation |
 |---|---|---|---|---|
 | [ID] | [title] | [paths] | [1-2 sentences] | passed / failed / reverted |

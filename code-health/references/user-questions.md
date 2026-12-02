@@ -6,7 +6,7 @@ Every `user_ask` call in this skill uses one entry from this catalog. Copy the q
 
 1. **Complete call.** For option-based entries, pass `question`, `header`, `options`, and `multiple`; for free-text entries, pass the exact question and use the free-text affordance. Never call the ask tool with no arguments or only a prompt.
 2. **One decision per question.** A question carries one setting; an option changes one setting.
-3. **Fixed order.** Ask setup questions in the order below, `plan_confirmation` after presenting the plan, and `fix_selection` after presenting the report. Use `fix_blocked` when a preflight blocker occurs and `risky_confirmation` before fixing RISKY findings. Batch independent setup questions in one call when the harness supports it.
+3. **Fixed order.** Ask setup questions in the order below, `plan_confirmation` after presenting the plan, and `fix_selection` after presenting the report. Use `risky_confirmation` before fixing RISKY findings. Batch independent setup questions in one call when the harness supports it.
 4. **Canonical values.** Record `value`, not `label`. Labels may be translated directly; values, order, and defaults stay fixed.
 5. **Catalog follow-ups.** When a choice needs detail, ask its follow-up from this catalog; never improvise a new question.
 6. **Resume.** Reuse answers recorded in state. Ask only unanswered questions, or questions invalidated by changed inputs.
@@ -140,40 +140,6 @@ Follow-up: `exclusion_paths` for `add`.
 | `yes` | Use subagents (Recommended) | Parallelize analysis when available. |
 | `no` | Run sequentially | Keep all analysis in the main agent. |
 
-### `isolation`
-
-- **Header**: `Fix isolation`
-- **Question**: `How should authorized fixes be isolated?`
-- **Selection**: single
-- **Default**: `worktree`
-- **Condition**: record `worktree` without asking when git worktree is available and the primary tree is clean. Ask only when that default is unavailable or the user requests a change. When `execution_mode=audit-only`, record `none` without asking. When git or `cmd_exec` is unavailable, omit `worktree` and record the omission reason.
-- **State**: `isolation.strategy`: `worktree` → `worktree`, `in-place` → `in-place`, `audit-only` → `none`. If no fixes are selected later, set `none`.
-
-| Value | Label | Description |
-|---|---|---|
-| `worktree` | Dedicated worktree (Recommended) | Create a new branch and worktree from the audited commit; requires a clean primary tree. |
-| `in-place` | Edit in place | Apply fixes in the current checkout. |
-| `audit-only` | Audit only | Make no changes. |
-
-## Preflight and fallback
-
-### `fix_blocked`
-
-- **Header**: `Fix preflight`
-- **Question**: `Fix isolation cannot proceed: <reason>. How should the run proceed?`
-- **Fill**: replace `<reason>` with the concrete blocker (dirty tree, missing untracked/ignored files, worktree creation failure, unwritable worktree parent).
-- **Selection**: single
-- **Default**: none
-- **State**: `answers.fix_blocked`
-
-| Value | Label | Description |
-|---|---|---|
-| `resolve` | I will resolve it (Recommended) | Pause while I clean the tree, provide missing files, or provide a writable worktree location; then retry. |
-| `in_place` | Edit in place | Apply fixes in the current checkout. |
-| `audit_only` | Audit only | Make no changes. |
-
-On `resolve`: wait for the user, then re-run the worktree preflight. On `in_place`: set `isolation.strategy=in-place`. On `audit_only`: set `isolation.strategy=none`.
-
 ## Plan confirmation
 
 ### `plan_confirmation`
@@ -189,11 +155,10 @@ On `resolve`: wait for the user, then re-run the worktree preflight. On `in_plac
 | `proceed` | Proceed as planned (Recommended) | Start the audit with the recorded configuration. | Phase 4 |
 | `adjust_scope` | Adjust scope | Change scope or exclusions, then review the plan again. | Re-ask `scope` and `exclusions` |
 | `adjust_areas` | Adjust focus areas | Change focus areas or depth, then review the plan again. | Re-ask `focus_areas` and `depth` |
-| `adjust_mode` | Adjust execution | Change execution mode, report, or subagents, then review the plan again. | Re-ask `execution_mode`, `html_report`, and `subagents`; reconcile `isolation` |
-| `adjust_isolation` | Adjust isolation | Change how fixes are isolated, then review the plan again. | Re-ask `isolation` (keep `none` when mode is `audit-only`) |
+| `adjust_mode` | Adjust execution | Change execution mode, report, or subagents, then review the plan again. | Re-ask `execution_mode`, `html_report`, and `subagents` |
 | `cancel` | Cancel audit | Stop without auditing or changing code. | End run |
 
-After any `adjust_*` answer: re-ask the listed questions, update the plan, and ask `plan_confirmation` again. Reconcile `isolation` after `adjust_mode`: when mode becomes `audit-only`, set `none`; when mode becomes fix-capable and isolation is `none`, record the default `worktree` or ask `isolation` if the default is unavailable.
+After any `adjust_*` answer: re-ask the listed questions, update the plan, and ask `plan_confirmation` again.
 
 ## Fix selection
 

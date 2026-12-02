@@ -80,25 +80,10 @@
       "type": "object",
       "description": "Canonical answers for decision questions not represented in config. Values come from references/user-questions.md, not labels.",
       "properties": {
-        "plan_confirmation": {"type": "string", "enum": ["proceed", "adjust_scope", "adjust_areas", "adjust_mode", "adjust_isolation", "cancel"]},
+        "plan_confirmation": {"type": "string", "enum": ["proceed", "adjust_scope", "adjust_areas", "adjust_mode", "cancel"]},
         "fix_selection_method": {"type": "string", "enum": ["all_safe", "critical_high", "confirmed", "by_id", "by_category", "by_module", "all_except", "audit_only"]},
         "fix_selection_detail": {"type": "array", "items": {"type": "string"}},
-        "risky_confirmation": {"type": "string", "enum": ["safe_only", "include_risky", "cancel"]},
-        "fix_blocked": {"type": "string", "enum": ["resolve", "in_place", "audit_only"]}
-      }
-    },
-    "isolation": {
-      "type": "object",
-      "description": "Fix-run isolation. strategy=none for audit-only runs.",
-      "properties": {
-        "strategy": {"type": "string", "enum": ["none", "worktree", "in-place"]},
-        "worktree_path": {"type": "string"},
-        "branch": {"type": "string", "description": "Worktree branch: code-health/audit-<mode>-<YYYYMMDD-HHMMSS> (UTC), mode=all|bugs|performance|security|simplification|mixed, or the exact name the user provided."},
-        "base_ref": {"type": "string"},
-        "base_commit": {"type": "string"},
-        "created_at": {"type": "string", "format": "date-time"},
-        "status": {"type": "string", "enum": ["planned", "active", "merged", "removed", "abandoned"]},
-        "setup_notes": {"type": "string"}
+        "risky_confirmation": {"type": "string", "enum": ["safe_only", "include_risky", "cancel"]}
       }
     },
     "version_risks": {
