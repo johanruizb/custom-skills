@@ -227,6 +227,24 @@ npx skills add johanruizb/custom-skills --skill django-orm-optimization --global
 
 **Usage:** Invoke with a target/message (e.g., optimize a slow Django endpoint, serializer, view, admin view, or job, or audit N+1 queries) to jump straight into profiling and optimization/reporting, or invoke bare (`/django-orm-optimization`) to pick the execution mode and target scope through a fixed question catalog before touching any code.
 
+### feature-simplifier
+
+Simplify, deduplicate, and re-order an overly complex feature proposal or client spec against an existing codebase before building it. Distills the core job into an atomic requirement ledger, inventories the target repo for existing models, services, permissions, notifications, and UI components, applies seven simplification lenses (`KEEP`, `REUSE`, `EXTEND`, `MERGE`, `SIMPLIFY`, `DEFER`, `CUT`), and reconstructs a phased blueprint with full requirement traceability.
+
+**Structure:**
+
+- `SKILL.md`: Four-phase workflow (`Distill → Inventory → Cut & Deduplicate → Re-order`), traceability/evidence invariants, pitfalls, and checklist
+- `references/simplification-lenses.md`: Disposition definitions and the seven simplification lenses (infrastructure deduplication, entity collapse, state pruning, view consolidation, mechanism downgrade, audit unification, MVP slicing)
+- `templates/simplified-feature.md`: Eight-section output blueprint with complexity delta, reuse map, phased slices, and requirement accounting table
+
+**Install:**
+
+```bash
+npx skills add johanruizb/custom-skills --skill feature-simplifier --global
+```
+
+**Usage:** Paste a bloated client brief or feature idea (and point at the target repo when available). The agent returns a simplified, deduplicated, re-ordered blueprint and an accounting table showing what happened to every original requirement before any code is written.
+
 ## Requirements
 
 - Node.js >= 18 (for `npx skills`)
