@@ -1,211 +1,112 @@
 ---
 name: release-to-github
-description: "Cut a standardized release: bump the version, write the changelog, commit, tag, and branch. Use when the user asks to release, publish, or tag a new version."
+description: "Install or update a custom bash release wizard (`scripts/release-wizard.sh`) for any repository using the `wizard` skill. Use when setting up automated releases, replacing manual release steps with a project-specific script, updating an existing release wizard after pipeline changes, or asking to release when no release script is installed yet ('instala release wizard', 'configura script de release', 'create release script', 'update release wizard', 'release to github')."
 license: MIT
-allowed-tools: Bash(git:*), Bash(gh:*), Bash(npm version:*), Read, Write, Edit, Glob, Grep
 metadata:
   author: johanruizb, OpenCode
+  version: "2.0.0"
+  platforms: [linux, macos, windows]
+  hermes:
+    tags: [release, github, wizard, bash, changelog, semver, automation]
+    related_skills: [wizard, git-commit, fork-pr]
 ---
 
 # release-to-github
 
-One skill, many repos: every convention comes from the repository, never from this
-skill. Questions come before writes, not after: a standing decision is asked once, on
-the first run, and stored in `.release/` so no run asks it again; a per-release one
-(the version number, the release notes) is approved before anything is written or
-committed. The human cannot undo a push, a GitHub release, or a package publish, so
-those run last, after they have seen the release notes.
+## Overview
 
-Before the Survey, write the TODO list the harness understands (its todo tool): one
-item per phase plus one per approval (the version, the Go gate in §Ship). Mark an
-item completed the moment its phase is done; the list is the running state of the
-release.
+Releases break when an agent re-discovers lockfiles, pre-commit branch hooks, build toolchains, and publish order from scratch on every tag. This skill encodes the repository's release rules once into a committed bash script — `scripts/release-wizard.sh` — built on the `wizard` skill's interactive UX.
 
-## State
-
-`.release/` at the repo root is the release memory, committed with every release so
-clones and later runs keep the same conventions. One split, two files: `config.json`
-holds what a script could read; `conventions.md` holds what only prose can — the
-reasons behind the values, the gotchas, the human's standing preferences.
-
-### config.json
-
-The conventions in machine form. Omit fields the repo does not use — no
-`githubReleases` or `publishTarget` without them, no `releaseTool` when the bump is
-manual:
-
-```json
-{
-  "conventions": {
-    "versionFile": "package.json",
-    "changelog": "CHANGELOG.md",
-    "changelogLinks": "inline",
-    "commitStyle": "conventional",
-    "tagPrefix": "v",
-    "branchPrefix": "release/",
-    "githubReleases": true,
-    "publishTarget": "npm",
-    "releaseTool": { "name": "npm version", "commits": true, "tags": true }
-  },
-  "lastRelease": {
-    "version": "1.5.0",
-    "tag": "v1.5.0",
-    "branch": "release/v1.5.0",
-    "date": "2026-08-31"
-  }
-}
+```
+survey repo → scope stage map (with wizard) → author from template & examples → verify statically & hand off
 ```
 
-- `changelogLinks` is `inline` when URLs sit in the entries, `reference-block` when
-  the file collects links at the bottom.
-- Stale when a cached path (version file, changelog) no longer exists or
-  `lastRelease.tag` is not the latest `git tag`. Stale `config.json` falls back to
-  the full Survey and is rewritten.
+- **Script as single source of truth:** Every version bump, lockfile sync, preflight check, changelog cut, and publish command lives in executable bash, not in agent memory.
+- **`wizard` UX foundation:** Invoke or read the `wizard` skill when available for stage scoping and terminal primitives (`_clear`, `stage`, `say`, `note`, `warn`, `pause`, `confirm`, `ask`, `run_wizard "$@"; exit`), combined with `templates/release-wizard.sh` for CLI flags (`--check`, `--version`, `--yes`) and Git/SemVer logic.
+- **Safe gating:** `--check` is strictly read-only; interactive runs confirm version and changelog before writing anything, and pause at one final gate before push or publish.
 
-### conventions.md
+## When to Use
 
-Natural language, not config. Seeded during the first Survey — as each convention is
-discovered, note anything that would surprise a next run — and extended whenever a
-release learns something. A question the human answered once becomes a
-**Preference** here. Three things belong there, one short section per theme:
+- **Install:** No release wizard exists yet and the user wants a repeatable script (`"instala release wizard"`, `"configura script de release"`, `"set up releases"`).
+- **Update:** `scripts/release-wizard.sh` already exists and hooks, manifests, build gates, or publish targets changed (`"update release wizard"`, `"fix release script"`).
+- **Release request:** The user asks to cut a release (`/release-to-github` or `"release a new version"`).
+  - When no wizard exists yet: propose installing `scripts/release-wizard.sh` first so this and every future release run deterministically.
+  - When a wizard already exists: point the user to `./scripts/release-wizard.sh` (running `./scripts/release-wizard.sh --check` if safe and requested, or drafting `CHANGELOG.md` `## [Unreleased]` entries) instead of tagging and pushing manually.
 
-- **Why**: the reason behind each non-default value ("branchPrefix is `release/`
-  because backport branches fan out from it").
-- **Gotchas**: what a next run would rediscover the hard way ("the publish workflow
-  waits for the GitHub release to exist first", "tests must pass before tagging").
-- **Preferences**: answers given once, for every run after ("never publish in the
-  evening"; "push directly, no Go gate"; "chore commits count as release entries").
+Don't use when:
 
-When the Survey contradicts a line here, rewrite the line; prose goes stale like
-paths do.
+- The task is provisioning secrets, `.env`, or a non-release setup/migration wizard — use `wizard` directly.
+- The task is committing working changes — use `git-commit`.
+- The task is syncing a fork branch upstream — use `fork-pr`.
 
-## Survey
+## Phase 1: Survey the Repository
 
-Read the conventions before writing anything. Check `.release/config.json` first:
-when present and fresh, its `conventions` are the survey, so run only the pre-flight
-checks — and read `conventions.md` too, it carries the judgment the schema cannot.
-When absent or stale, discover each convention from the repo:
+Inspect the repository directly before asking questions:
 
-- Version file: `package.json`, `pyproject.toml`, `Cargo.toml`, `*.csproj`, `VERSION`.
-  Fall back to `git tag --sort=-v:refname | head -n1`.
-- Changelog: `CHANGELOG.md` at the root. Offer to create it when missing.
-- Commit style: `git log` since the last tag. Fall back to Conventional Commits.
-- Tag style: `git tag`. Default `v`-prefixed SemVer (`v1.4.2`).
-- Release branch: existing `release/*` branches (`git branch -r`). Each release gets
-  a branch named `<branchPrefix><tag>` (`release/v1.5.0`) at the release commit.
-- Publish target: release workflow in `.github/workflows`, `publishConfig`, package
-  registry config. Local-only when none is found.
-- Release tooling: an existing `npm version` / `cargo release` / script. When present,
-  run it and skip the manual bump. Note whether it also commits and tags; if it does,
-  Ship skips those steps too.
+1. **Existing release artifacts:** Check for `scripts/release-wizard.sh` (or custom release scripts), `.release/config.json`, `.release/conventions.md`, `.commit/`, and `package.json` release scripts. Fold any documented gotchas from `.release/` directly into the script's checks.
+2. **Version sources & lockfiles:** Inspect `package.json` (`package-lock.json`, `pnpm-lock.yaml`, `bun.lock`), `Cargo.toml` (`[workspace.package]` vs `[package]`, `Cargo.lock`), `pyproject.toml` (`uv.lock`, `poetry.lock`), `*.csproj`, `VERSION`, and `git tag --sort=-v:refname` (empty means first-release support is needed).
+3. **Changelog format:** Check `CHANGELOG.md` for `## [Unreleased]`, inline vs reference links, prose language (match the repo's language in user-facing prompts), or automated changelog tooling.
+4. **Git & hook rules:** Check the default branch (`main`/`master`), existing `release/*` branches, tag prefix (`v` vs bare SemVer), and `.pre-commit-config.yaml` / `.husky/` / `.githooks/` (specifically `no-commit-to-branch`, which requires the temporary `git worktree` + fast-forward pattern).
+5. **Preflight & publish targets:** Check `.github/workflows/*.yml`, `publishConfig`, `.env*`, test/build commands, and required host CLIs (`gh`, `docker`, `npm`, `cargo`, signing tools).
 
-When a convention does not trace to a file or `git` output, ask the human once and
-store the answer: machine values in `config.json`, judgment in `conventions.md`
-Preferences. Never re-ask what `.release/` answers — that is the point of the
-artifact; a cached answer only returns to a question when `git` contradicts it.
+Ask the user once only for conventions not settled by files or `git` output: release branch policy (`release/vX.Y.Z` vs none), publish targets (GitHub Release, registry, CI `workflow_dispatch`, or custom script), target script path (`scripts/release-wizard.sh` by default), and prompt language.
 
-Pre-flight checks, before any write:
+**Completion criterion:** Every version file, lockfile refresh, changelog mode, branch/tag rule, preflight check, and publish command traces to an inspected file, `git` output, or an explicit user answer.
 
-- Working tree clean (`git status --porcelain`).
-- No prior tag with the next version; no existing `<branchPrefix><version>` branch.
-- `gh auth status` passes when the repo will get a GitHub release
-  (`githubReleases` in `config.json`, or the first run's stored answer).
-- No previous tag at all: a first release. The commit range starts at the root commit,
-  the changelog omits the full-changelog line, and Version classifies every commit.
+## Phase 2: Scope Stages & Confirm
 
-Done when every convention traces to `.release/` (config or conventions.md), to a
-file, or to `git` output; you can name the bump mechanism you will use (tool, or
-manual edit); and every pre-flight check passes or has a decision from the human.
+Load the `wizard` skill (when installed) to follow its stage-scoping rules. Map the repository's release into focused, single-screen `stage`s, omitting stages the repository does not use:
 
-## Version
+1. `Preflight` — branch check, clean tree, required files/hooks/tools, `gh auth status`, env/secret validation.
+2. `Version` — resolve last tag (or initial release), show commits in range, propose SemVer bump (with `0.x` rules), validate against local and `origin` refs.
+3. `Changelog` — check/preview `## [Unreleased]` (or generate/edit notes), compute `(short_hash)` header and compare URL, confirm.
+4. `Prepare` — bump manifests and lockfiles, cut changelog, commit `chore(release): vX.Y.Z` (via temporary worktree if `main` blocks direct commits), create release branch and annotated tag (`--cleanup=verbatim`).
+5. `Gate` — run pre-push checks/tests (logging to `/tmp/`), display release summary and changelog preview, confirm before irreversible actions.
+6. `Push` — push default branch, release branch, and tag.
+7. `Publish` — run `gh release create`, registry publish, or project release script, capturing `RELEASE_URL`.
 
-List the commits since the last tag (`git describe --tags --abbrev=0`; on a first
-release, the root commit), then derive the bump from those commits:
+Show the user the ordered stage list, target script path, and CLI flags (`--check`, `--version X.Y.Z`, `--yes`), and confirm before authoring.
 
-- `fix` → patch; `feat` → minor; `!` or a `BREAKING CHANGE` footer → major.
-- On `0.x`: breaking bumps minor, `feat` bumps patch.
-- Non-conventional commits: read their diffs and classify by user impact.
+**Completion criterion:** The user has confirmed the stage list, script path, and publish actions.
 
-Propose the next version with the reason (`feat` present → minor). Done when the
-human has approved the number and every commit in the range is accounted for — you
-can say what each does for the release, and any stray merge or foreign-branch commit
-was named to the human before the proposal.
+## Phase 3: Author from Template & Examples
 
-## Changelog
+Copy and adapt `templates/release-wizard.sh` to the target path. Consult `references/release-patterns.md` for stack-specific bump, lockfile, worktree, and publish recipes, and `references/examples.md` to calibrate complexity (lightweight Node CLI vs multi-target app like `greenhouse-launcher`).
 
-One new section under the released version and today's date. Write new entries; never
-rewrite old sections:
+Hold these invariants while customizing:
 
-```markdown
-## [1.5.0] - 2026-08-31 (abc1234)
+- Keep the `wizard` UX library (`_clear`, `stage`, `say`, `note`, `warn`, `pause`, `confirm`, `ask`, `run_wizard "$@"; exit`) consistent, and set `TOTAL_STAGES` to the exact count of `stage` calls executed.
+- Keep `--check` strictly read-only (exits right after `stage_changelog` with `CHECK_OK`) and require `--version X.Y.Z` whenever `--yes` is passed.
+- Direct check/build logs to `/tmp/` so untracked log files never dirty the git working tree mid-release.
+- Create annotated tags with `git tag -a ... -F <file> --cleanup=verbatim` so `#` headings inside changelog notes survive intact.
+- Populate `finish_release` for every outcome (`ok`, `failed`, `checks_failed`, `skipped`) with exact recovery commands matching what is already pushed or local.
+- Remove every `# CUSTOMIZE:` placeholder and unused check stub (`run_release_checks` must run the real check command or be removed when no pre-push checks apply).
 
-### Added
-### Changed
-### Fixed
-### Removed
-### Deprecated
-### Security
-```
+**Completion criterion:** The script exists at the target path, implements every confirmed stage with real repo commands, and contains zero unadapted placeholders.
 
-- Map commit types to headings: `feat` → Added, `fix` → Fixed, `perf`/`refactor` →
-  Changed, removal/`revert` → Removed; skip internal chores.
-- Drop headings with no entries.
-- Append the short hash of the last commit in the release range to the header, so
-  each section shows at a glance where it ends; the previous section's hash (or the
-  tag) marks where it begins.
-- Write entries in plain, specific language (no AI-slop phrasing); when the unslop
-  skill is available, run the section through it.
-- Phrase each entry for the user of the project, not the committer: what changed in
-  behavior, not which commit did it.
-- End the section with a full-changelog line, unless this is the first release:
-  `**Full changelog:** https://github.com/<owner>/<repo>/compare/vA...vB`. Build it
-  from the previous tag, the new one, and `git remote get-url origin`. When the file
-  keeps its links in a reference block at the bottom, put the URL there instead of
-  inline.
+## Phase 4: Verify & Hand Off
 
-Show the section to the human when it is drafted, not when the release is already
-tagged. Done when they have approved it and you can walk the commit list from Version
-and point every commit to its entry or its named omission — every user-facing change
-has an entry, and every skipped commit was decided, not missed.
+1. Run `bash -n <script>` and `chmod +x <script>`.
+2. Run `shellcheck <script>` when available and fix all warnings or errors.
+3. Run `<script> --help` to confirm argument parsing succeeds.
+4. Trace the script statically against Phase 1: confirm every manifest path, lockfile command, hook retry, preflight check, and publish command matches the repository, and keep interactive release execution solely for the user.
+5. Run `<script> --check` only when the working tree is clean, tags exist, and no runtime env blocks it; otherwise note why `--check` was left for the user.
+6. Hand off with the exact commands to validate (`./scripts/release-wizard.sh --check`) and cut a release (`./scripts/release-wizard.sh`).
 
-## Ship
+**Completion criterion:** `bash -n` and `--help` pass, `shellcheck` (when installed) is clean, executable bit is set, static trace matches Phase 1, and hand-off commands are delivered.
 
-An interrupted run leaves its work in git: the changelog section, the release commit,
-the tag, or the release branch may already exist. Check for them in order and resume
-at the first missing one; trust `git` and `gh` over `.release/`, always:
+## Common Pitfalls
 
-- Changelog section for `<version>` already written.
-- Release commit — a commit bumping the version file to `<version>`.
-- `git tag -l <tagPrefix><version>`.
-- `git branch --list <branchPrefix><version>`.
+- **Re-implementing `greenhouse-launcher` bloat on simple repos:** Only include Docker, cross-compilers, or worktrees when Phase 1 actually finds those constraints.
+- **Dirtying the repo mid-release:** Writing check or build logs inside the repository breaks dirty-tree checks in `npm run release` or later git steps; always log to `/tmp/`.
+- **Breaking `no-commit-to-branch` on `main`:** When pre-commit blocks direct commits on `main`, use the temporary `git worktree` + `merge --ff-only` recipe from `references/release-patterns.md` instead of asking the user to bypass hooks.
+- **Stripping Markdown headers from tag annotations:** `git tag -a` strips `#` lines by default; pass `--cleanup=verbatim`.
+- **Running the interactive wizard yourself:** Never run `<script>` without `--check` or `--help` inside the agent session — it clears the screen and blocks on human prompts.
 
-Refresh `.release/` before step 1: `config.json` gets the Survey's conventions plus
-the new `lastRelease`, and `conventions.md` gets anything this run learned. When the
-release tooling already committed and tagged (§Survey), skip steps 1-2 but commit the
-changelog and the `.release/` refresh when they are still uncommitted:
-`chore(release): v<version>`.
+## Completion Checklist
 
-1. Commit the version file(s), the changelog, and `.release/` together:
-   `chore(release): v<version>`.
-2. Tag: annotated, first changelog entry as the subject, the whole new section as the
-   body (`git tag -a <tagPrefix><version> -m "<subject>" -m "<body>"`).
-3. Branch: `<branchPrefix><tag>` pointing at the release commit, so every version
-   keeps a branch to backport fixes onto. Reuse the prefix only when one already
-   exists in the repo; default to `release/`.
-
-Then one Go gate, before the irreversible block. Nothing irreversible runs before
-this approval:
-
-4. Show the human, in one pass: the version, tag, branch, the approved changelog
-   section, and exactly what steps 5-7 will run (per the preferences stored in
-   `.release/`). One approval covers the whole block. A Preference can waive the
-   gate for these ("push directly, no Go gate") — then run 5-7 straight after the
-   branch.
-
-Run in order, without further questions — every question was asked upstream and
-answered once, in `.release/`:
-
-5. Push: current branch, the tag, and the release branch.
-6. GitHub release, when `config.json` has `githubReleases`: `gh release create
-   <tagPrefix><version> --title <tagPrefix><version> --notes-from-tag`.
-7. Publish to the package registry, per the publish target found in Survey.
+- [ ] Phase 1 surveyed manifests, lockfiles, changelog, git/hook rules, and `.release/` (if present).
+- [ ] Phase 2 confirmed the stage map and target path with the user (aligning with `wizard`).
+- [ ] Phase 3 adapted `templates/release-wizard.sh` using `references/release-patterns.md` and `references/examples.md` with zero `# CUSTOMIZE:` leftovers.
+- [ ] `bash -n <script>`, `chmod +x <script>`, `<script> --help`, and `shellcheck` (if installed) passed.
+- [ ] Static trace verified against Phase 1 and hand-off commands delivered.

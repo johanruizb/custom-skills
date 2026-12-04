@@ -100,9 +100,16 @@ npx skills add johanruizb/custom-skills --skill goal-runner --global
 
 ### release-to-github
 
-Cut a standardized release for any repository. A survey step reads each project's conventions first (version file, changelog, tag style, publish target, release tooling), so the same skill fits every project without per-repo configuration.
+Install or update a project-specific, interactive bash release wizard (`scripts/release-wizard.sh`) built on the `wizard` skill's terminal UX. Instead of having an AI agent re-run manual release steps on every tag, a survey inspects the repository's manifests, lockfiles, changelog format, git hooks, and publish targets once, confirms the stage map, and generates a deterministic script tailored to the project.
 
-Derives the next version from the commits since the last tag (Conventional Commits → SemVer, with `0.x` handling), writes a Keep a Changelog section phrased for users instead of committers, and ends with a full-changelog comparison link plus a release commit, annotated tag, and a version branch (`release/vX.Y.Z`) for backporting fixes. Changelog entries use plain, specific language and go through the unslop skill when it is available. The irreversible steps (push, GitHub release, package publish) run last, after the release notes have been reviewed.
+The generated script supports interactive stage-by-stage releases as well as `--check` (read-only validation and SemVer proposal), `--version X.Y.Z`, and `--yes` modes — handling preflight checks, Conventional Commits → SemVer (`0.x`-aware) proposals, `## [Unreleased]` changelog cuts with compare links, temporary worktree commits when `main` blocks direct commits, annotated tags (`--cleanup=verbatim`), final confirmation gates, push, and GitHub/registry publishing with exact failure recovery commands.
+
+**Structure:**
+
+- `SKILL.md`: Four-phase workflow (`Survey → Scope Stages → Author → Verify & Hand Off`), `wizard` integration, and release invariants
+- `templates/release-wizard.sh`: Base bash release wizard combining `wizard` UX primitives with SemVer, changelog, and CLI scaffolding
+- `references/release-patterns.md`: Recipes for Node/Rust/Python manifests & lockfiles, protected-branch worktrees, changelog modes, and publish targets
+- `references/examples.md`: Calibrated examples from a minimal Node CLI up to a multi-target Tauri/Cargo app (`greenhouse-launcher`)
 
 **Install:**
 
@@ -110,7 +117,7 @@ Derives the next version from the commits since the last tag (Conventional Commi
 npx skills add johanruizb/custom-skills --skill release-to-github --global
 ```
 
-**Usage:** Invoke `/release-to-github` in the project you want to release. Approve the proposed version, review the changelog section, and approve each publish step.
+**Usage:** Invoke `/release-to-github` inside a repository to install or update `scripts/release-wizard.sh`, then run `./scripts/release-wizard.sh --check` to validate or `./scripts/release-wizard.sh` to cut a release.
 
 ### prompt-enhancer
 
