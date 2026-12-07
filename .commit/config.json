@@ -1,3 +1,8 @@
 {
-  "conventions": {}
+  "conventions": {
+    "style": "conventional",
+    "language": "en",
+    "scopes": true,
+    "changelogMode": "none"
+  }
 }

@@ -16,16 +16,16 @@ Each skill can also be installed on its own; the command is listed under every e
 
 ### git-commit
 
-Fast, autonomous Conventional Commits built around the Git index and the current task context. Plain Git commands with commit invariants covering zero extra execution, safe staging, message validation, and safety stops.
+Fast, autonomous commits built around the Git index and the current task context. Strictly packaging-only: plain Git commands, `.commit/` state, changelog maintenance, safe staging, hook failure recovery, and safety stops without running manual test suites or linters.
 
 Commits the existing staged set as authoritative. When nothing is staged, it stages only the explicit paths changed for the task. It creates one cohesive commit by default and splits only genuinely independent changes.
 
-Every user-facing commit (`feat`, `fix`, `perf`, reverts, security) also extends the repo's existing changelog before the commit runs, so its entry rides inside the commit itself; entries follow Keep a Changelog 1.1.0 wherever the file's own format leaves it open, and the skill never creates the changelog. Commit conventions persist in `.commit/` at the repo root (`config.json` for machine values, `conventions.md` for the prose — gotchas and preferences the human corrected once), learned on the first run and reused by later ones; tool-generated changelogs (release-please, git-cliff) are left to their tools.
+Repository conventions persist in `.commit/` at the repo root (`config.json` for machine values: `style`, `language`, `diacritics`, `scopes`, `changelogMode`, `changelog`, `changelogLang`, `changelogOrder`, `mutatingHooks`; `conventions.md` strictly for commit, staging, hook, and changelog prose). When `changelogMode` is `"unreleased"`, every user-facing commit (`feat`, `fix`, `perf`, reverts, security) extends the configured changelog before `git commit` runs so the entry rides inside the commit; `"release-owned"` and `"none"` changelogs stay untouched, and the skill never creates a changelog.
 
 **Structure:**
 
-- `SKILL.md`: Fast-path policy, `.commit/` state, changelog maintenance, cohesion rules, commit invariants, and safety boundaries
-- `references/`: Optional type and breaking-change reference
+- `SKILL.md`: Packaging-only perimeter, fast path, `.commit/` state contract, message & changelog rules, mutating-hook recovery, invariants, and safety stops
+- `references/`: `.commit/` discovery and migration guide (`state-discovery.md`), plus Conventional Commits quick reference (`conventional-commits.md`)
 
 **Install:**
 
@@ -33,7 +33,7 @@ Every user-facing commit (`feat`, `fix`, `perf`, reverts, security) also extends
 npx skills add johanruizb/custom-skills --skill git-commit --global
 ```
 
-**Usage:** Explicitly ask Claude Code to commit the current changes. The skill reuses task context, inspects only when needed, and commits the staged set or explicit task paths without rereading the entire diff. On the first run it learns the repo's conventions into `.commit/`; from then on the changelog entry and the state refresh join the commit.
+**Usage:** Ask the agent to commit the current changes or invoke `/git-commit`. The skill reads `.commit/` directly by path, reuses task context, and commits the staged set or explicit task paths. When `.commit/` is absent, incomplete, or stale, it discovers and records repo conventions into `.commit/` before committing.
 
 ### code-documentation
 

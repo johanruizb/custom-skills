@@ -1,181 +1,164 @@
 ---
 name: git-commit
 description: |
-  Commit the current changes autonomously. Use when the user explicitly asks to commit
-  or invokes /git-commit. Triggers: 'commit', 'haz el commit', 'commitea los cambios',
-  'haz un commit con esto', '/git-commit'. For message-only requests, use a commit-message
-  skill instead.
+  Commit working-tree or staged changes autonomously from task context. Use when the
+  user asks to commit changes or invokes /git-commit ('commit', 'haz el commit',
+  'commitea los cambios', '/git-commit'). For message-only requests, use a
+  commit-message skill instead.
 license: MIT
 allowed-tools: Bash(git:*), Read, Write, Edit, Glob, Grep
 metadata:
   author: johanruizb, OpenCode
+  version: "2.0.0"
+  platforms: [linux, macos, windows]
+  hermes:
+    tags: [git, commit, conventional-commits, changelog, hooks]
+    related_skills: [release-to-github, fork-pr]
 ---
 
 # git-commit
 
-Commit from the current task context. Keep an existing changelog current. Preserve
-every change outside the intended commit.
-
-**Execution perimeter:** This skill is strictly a packaging and recording step.
-The only permitted actions are inspecting git state, authoring `.commit/` and
-changelog entries, staging target paths, and running `git commit`. Never execute
-test suites (`npm test`, `pytest`, `cargo test`, etc.), linters, formatters, build
-commands, or app verification scripts. All repository validation belongs exclusively
-to git's native pre-commit hooks, which run automatically during `git commit`.
-
-## State
-
-`.commit/` at the repo root is the commit memory: the conventions learned about this
-repository, so later runs keep them instead of rediscovering them. One split, two
-files: `config.json` holds what a script could read; `conventions.md` holds what
-only prose can — the reasons behind values, the gotchas, the human's standing
-preferences. `.commit/` is ordinary tracked content: it joins the commit that taught
-it, so clones carry the same conventions.
-
-Read `.commit/` when it exists. When it is absent or stale, learn from the repo
-during that run: scan the root for `CHANGELOG*`, `CHANGES*`, `HISTORY*` and pick the
-file with recent entries; no match is a finding too — no changelog exists, nothing
-will be extended, and this skill never creates one. Write what was learned before
-anything is committed, and never re-ask what `.commit/` answers. It stores
-conventions, never permission: every Safety stop is confirmed fresh on every run.
-
-### config.json
-
-The conventions in machine form. Omit fields the repo does not use:
-
-```json
-{
-  "conventions": {
-    "changelog": "CHANGELOG.md"
-  }
-}
-```
-
-- `changelog` is the file each commit extends. Omit it when the repo has no
-  changelog, and when release tooling generates the file (git-cliff,
-  release-please) — the tool owns the entries.
-- Stale when the configured file no longer exists, or when nothing is configured
-  and a changelog has appeared. Fall back to re-learning and rewrite.
-
-### conventions.md
-
-Natural language, not config. Three things belong there, one short section per
-theme:
-
-- **Why**: the reason behind each non-default value ("entries under `Unreleased`
-  because release tooling cuts the released sections from it").
-- **Gotchas**: what a next run would rediscover the hard way ("PRs squash-merge, so
-  changelog entries reference the PR number"; "the changelog is in Spanish").
-- **Preferences**: what the human corrected once, applying from the next commit on
-  ("docs commits earn no entries").
-
-When a run contradicts a line here, rewrite it; prose goes stale like paths do.
+**Packaging-only perimeter:** Inspect git state, maintain `.commit/` and an existing
+changelog when configured, stage target paths, and run `git commit`. Preserve every
+change outside the intended commit.
 
 ## Fast path
 
-1. Reuse the task intent and paths already known. Reuse the diff you just created.
-2. If Git state is unknown, run `git status --short --branch` and `git diff --cached --stat`.
-3. Read `.commit/` (§ State): a fresh state governs this run; an absent or stale one
-   is learned from the repo and written before anything is committed.
-4. Write the changelog entry (§ Changelog) and refresh `.commit/` with anything this
-   run learned — both ride inside the commit, never after it.
-5. If the index has changes, stage what step 4 wrote on top of it — nothing else —
-   then commit exactly the result without confirmation unless a Safety stop
-   condition applies:
-   `git commit --message "type(scope): summary"`.
-6. If the index is empty, stage only known task paths together with what step 4
-   wrote, then commit:
-   `git add -- path...` and `git commit --message "type(scope): summary"`.
+1. Resolve the repository root with `git rev-parse --show-toplevel` (nested subrepos
+   and gitlinks govern their own root).
+2. Read `.commit/config.json` and `.commit/conventions.md` **directly by path** with
+   `Read` — never rely on `Glob` or `ls`, which skip dotfiles. If either file is missing
+   or `config.json` is stale/incomplete (§ State), load
+   `references/state-discovery.md` to initialize or refresh `.commit/` first.
+3. Reuse task intent and paths already known; inspect `git status --short --branch` and
+   `git diff --cached --stat` only when Git state is unknown, reading targeted `git diff`
+   hunks only for pre-existing, mixed, or unexpectedly large changes.
+4. Settle all **Safety stops** before editing any file.
+5. When `changelogMode` is `"unreleased"`, extend the configured changelog (§ Changelog)
+   for user-facing commits. When `mutatingHooks` is `true`, ensure agent-written files
+   end with `\n`.
+6. Stage and commit without asking unless a Safety stop applies:
+   - **Non-empty index:** treat staged paths as authoritative; `git add --` **only**
+     the `.commit/` and changelog edits authored in steps 2 and 5, then
+     `git commit --message "type(scope): summary"`.
+   - **Empty index:** stage only known task paths plus `.commit/` and changelog edits
+     (`git add -- <paths>`), then `git commit --message "type(scope): summary"`.
 
-Choose type, scope, message, and file selection yourself. The fast path is the complete
-command sequence: execute only the git and file operations listed above. The Commit
-invariants below define the rules to satisfy before each commit leaves the agent.
+**Completion criterion:** One cohesive commit is created (or halted at an explicit
+Safety stop), `.commit/` is current, and any required changelog bullet rides inside the
+commit.
+
+## State (`.commit/`)
+
+`.commit/` at the repository root persists commit conventions so later runs apply them
+without re-discovering them. `.commit/` is tracked content: stage updates inside the
+commit that taught them.
+
+- **`config.json`** holds machine-readable values under `"conventions"`:
+  `style` (`"conventional"` | `"freeform"`), `language`, optional `diacritics` (`false`
+  when subjects strip accents), `scopes` (`false`, array of names, or `true`),
+  `changelogMode` (`"unreleased"` | `"release-owned"` | `"none"`), `changelog` (path, set
+  **only** when `changelogMode` is `"unreleased"`), optional `changelogLang` /
+  `changelogOrder` (`"prepend"` | `"append"`), and optional `mutatingHooks`.
+- **`conventions.md`** holds only concise prose on **committing, staging, hooks, and
+  changelog** (*Why*, *Gotchas*, *Preferences*). Keep application architecture, runtime
+  debugging, test commands, and rules already stated here out of `.commit/`.
+- **Stale check:** `config.json` is stale or incomplete when `style`, `language`, or
+  `changelogMode` is missing (including legacy `{}`), when `changelogMode` is
+  `"unreleased"` and the configured file is missing, or when `changelogMode` is `"none"`
+  and a root `CHANGELOG*`/`CHANGES*`/`HISTORY*` has appeared. Contradicted lines in
+  `conventions.md` are rewritten in the same commit.
 
 ## Scope and message
 
-- Treat an existing staged set as authoritative.
-- Default to one cohesive commit. Keep implementation, tests, docs, config, and lockfiles
-  together when they serve one intent.
-- Split only changes with independent intent that can be reverted independently. Never split
-  by file kind or Conventional Commit type alone.
-- Use `type(scope): imperative summary`; scope is optional and the subject must be at most
-  72 characters. Match the repository language and established scope names.
-- Unclear type or breaking-change format: read `references/conventional-commits.md`.
-- Add a body only for non-obvious rationale, breaking changes, migrations, security,
-  reverts, or issue references.
+- Default to one cohesive commit: keep implementation, tests, docs, config, and
+  lockfiles serving one intent together. Split only independent, separately revertible
+  changes — never split by file extension or commit type alone.
+- Apply `style`, `language`, `diacritics`, and `scopes` from `.commit/config.json`:
+  - `conventional`: `type(scope): imperative summary` (or `type: summary` when `scopes`
+    is `false`), subject `<= 72` characters. Conventional types always stay English. Read
+    `references/conventional-commits.md` only when type or breaking-change syntax is
+    unclear.
+  - `freeform`: follow the pattern recorded in `.commit/conventions.md` while keeping the
+    subject concise (`<= 72` characters).
+- Add a commit body only for non-obvious rationale, breaking changes, migrations,
+  security notes, reverts, or issue references.
 
 ## Changelog
 
-When `config.json` names a changelog, a commit changing user-facing behavior extends
-it before `git commit` runs — Safety stops settled first, so an entry is never
-written for a commit that will not happen. Nothing configured, nothing written.
+Active only when `config.json` sets `"changelogMode": "unreleased"` and names
+`"changelog"`. Never create a changelog file, and never edit a `"release-owned"`
+changelog (maintained by release wizards, `.cz.toml`, `release-please`, or `git-cliff`).
 
-Keep a Changelog 1.1.0 (https://keepachangelog.com/en/1.1.0/) is the changelog
-format of record: whatever the file in place leaves open — a missing `## [Unreleased]`
-above all — comes from the standard.
+- **Which commits earn an entry:** user-facing commits (`feat`, `fix`, `perf`, `revert`,
+  security, removals). Internal commits (`chore`, `docs`, `test`, `ci`, `build`,
+  internal `refactor`) earn none unless `.commit/conventions.md` overrides this.
+- **Format:** Keep a Changelog 1.1.0 is the baseline (`Added`, `Changed`, `Fixed`,
+  `Removed`, `Security` under `## [Unreleased]`). Read the top of the file first and
+  match its heading levels, bullet style, `changelogLang`, `changelogOrder` (`prepend`
+  vs `append`), and any repo-custom categories.
+- **Anti-duplicate & unclaimed check:** check `## [Unreleased]` before writing — if an
+  entry covering this work already lives in `HEAD` or has uncommitted human edits, do not
+  duplicate it (ask before staging uncommitted human edits).
+- **Append-only:** write one concise user-facing bullet describing behavior change, not
+  commit hashes; leave released sections untouched.
 
-- An entry for every user-facing commit: `feat`, `fix`, `perf`, reverts, security,
-  removals. Chores, tests, build, CI, and internal refactors earn none — finer rules
-  the repo settled live in `.commit/conventions.md`.
-- Read the top of the file before writing: follow the format in place — heading
-  levels, bullet style, entry language, link style — and place the entry where the
-  file collects not-yet-released changes. Under the standard's categories, with
-  `###` headings inside `## [Unreleased]`, map `feat` → Added, `fix` → Fixed,
-  `perf` → Changed, removals and `revert` → Removed, security → Security.
-- One concise bullet, phrased for the user of the project, not the committer: what
-  changed in behavior, not which commit did it.
-- Append-only: a new bullet for this commit; existing lines and released sections
-  stay untouched. `Unreleased` is release tooling's raw material.
-- Uncommitted human edits in the file: ask before staging — unclaimed work
-  (§ Commit invariants).
+**Completion criterion:** When `changelogMode` is `"unreleased"` and the change is
+user-facing, one accurate, non-duplicate bullet stands under the right section and is
+staged in the commit; otherwise the changelog stays untouched.
 
-Done when the entry stands under the right category, in the file's own format, and
-is staged with the commit it describes.
+## Hook failure recovery
 
-## Inspect only when needed
+When `git commit` aborts in a hook:
 
-For pre-existing, mixed, or unexpectedly large changes, read only the target diffs needed
-to determine intent. Read `references/conventional-commits.md` only when the type or
-breaking-change format is unclear.
+1. Report the hook output and verify no commit was created (`git rev-parse HEAD` unchanged).
+2. Act by failure kind — never pass `--no-verify` (`-n`) or run unrelated test suites:
+   - **Mutating auto-fixer** (`trailing-whitespace`, `end-of-file-fixer`, `prettier`,
+     `eslint --fix`, `ruff`, `rustfmt`): the hook already rewrote staged files and left
+     `MM`/`AM` in `git status`. Inspect the diff on those paths. If a file had unstaged
+     human edits outside the task before committing, do **not** blind-stage the worktree
+     (`git add` would sweep them in) — stage the task blob (`git hash-object -w` +
+     `git update-index --cacheinfo`) or ask. Otherwise stage only the hook-reformatted
+     task paths (`git add -- <paths>`) and retry `git commit`.
+   - **Branch protection** (`no-commit-to-branch`): report the blocked branch and ask
+     whether to switch to or create a feature branch.
+   - **Check failure** (`tsc`, `clippy`, `cargo test`, `gitleaks`, syntax checks): fix
+     only the specific issue reported within task scope, stage the fix, and retry.
 
-## If a hook fails
-
-Report the hook's output. Fix only the specific issue reported by the hook, stage the fix,
-and retry `git commit` without `--no-verify`. Do not run full test suites or unrelated
-checks. Confirm that the failed attempt did not create a commit (`git rev-parse HEAD`
-before and after).
+**Completion criterion:** Either the specific hook issue or auto-fixer mutation is
+resolved and committed cleanly without `--no-verify`, or the human has been given the
+exact block/branch choice.
 
 ## Commit invariants
 
-Every commit satisfies each invariant before running:
+Every commit satisfies each invariant before `git commit` runs:
 
-- **Zero extra execution.** Never run test runners, linters, dev servers, or formatters
-  manually. Verification is handled by git hooks on `git commit`.
-- **Scoped staging.** Never `git add .`/`git add -A` unscoped; stay in the current
-  repository and never `cd` or ask for a path.
-- **No mixed set.** With a non-empty index, the only `git add` allowed is what this
-  run authored for the commit itself — the changelog entry and `.commit/` — never a
-  task path; never path arguments to `git commit`, they silently drop other staged
-  changes.
-- **Native hooks run.** Plain `git commit --message` form, no additional flags; never
-  `--no-verify` (`-n`). Do not execute hooks manually before committing; let git invoke
-  them. For a failing hook, use *If a hook fails*.
-- **Unclaimed work.** If a selected path is outside the current task and ownership of the
-  change is unclear, stop and ask before staging it.
-- **Clean subject.** One new commit, no amend/reset/push/force/config; never add co-author
-  or AI attribution. A commit subject that already exceeds 72 characters has failed this
-  line — rewrite it, do not commit it.
+- **Packaging-only.** Execute git commands and `.commit/` or changelog edits only — never
+  run test suites, linters, formatters, dev servers, or pre-commit hooks manually; git
+  invokes native hooks during `git commit`.
+- **Scoped staging.** Use explicit `git add -- <paths>` inside the repo root (never
+  `git add .` or `git add -A`). Ignore phantom `core.autocrlf` clean-diff entries and
+  untracked local tool state (`.codegraph/`, `.goal/`, `.unlazy/`, `.scratch/`,
+  `.feedback/`, `.code-health-state.json`) unless explicitly part of the task; never
+  stage nested repo gitlinks as paths.
+- **Authoritative index.** With a non-empty index, never add task paths and never pass
+  path arguments to `git commit` (which drop other staged changes).
+- **Unclaimed work.** Stop and ask before staging or altering any path outside the
+  current task whose ownership is unclear.
+- **Clean commit.** Create one new commit with plain `git commit --message` (no
+  `--amend`, `reset`, `push`, `--force`, or AI/co-author trailers). Rewrite any subject
+  exceeding 72 characters before running.
 
 ## Safety stops
 
-Confirm with the user and name the reason before committing when any holds:
+Stop, explain the reason, and confirm with the user before committing when any holds:
 
-- A sensitive path enters the commit: `.env*`, `*.pem`, `*.key`, credentials or
-  service-account JSON, private keys, or files matching an ignore-style secret pattern the
-  repo already uses.
+- A sensitive path enters the commit: `.env` or `.env.*` (excluding secret-free
+  templates `.env.example`, `.env.sample`, `.env.template`, `.env.dist`), `*.pem`,
+  `*.key`, `*.p12`, `*.pfx`, `id_rsa*`/`id_ed25519*`/`id_ecdsa*`, `*credentials*.json`,
+  `*service[-_]account*.json`, or files matching repo-specific secret patterns.
 - The repository is on a detached `HEAD`.
-- The commit invariants cannot be satisfied safely (unresolvable ownership, conflicting
+- A commit invariant cannot be satisfied safely (unresolvable ownership, conflicting
   index state, active merge/rebase).
 
-After an explicit confirmation, proceed with the corresponding commit. Never infer
-permission beyond the confirmed stop.
+Proceed only with the explicitly confirmed commit; never infer permission beyond it.
