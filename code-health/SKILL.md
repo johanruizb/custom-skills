@@ -4,7 +4,7 @@ description: "Use when the user wants a deep audit or cleanup of an entire codeb
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "2.3.0"
+  version: "2.4.0"
   hermes:
     tags: [audit, cleanup, performance, bugs, security, deduplication, dead-code, complexity, harness-agnostic]
 ---
@@ -87,12 +87,12 @@ Process the codebase module by module (or in batches for large repos).
 
 **VERIFY everything in the code.** Do not assume how something works based on naming, conventions, or training data. Read the actual files. Search for actual references. Trace actual call paths. No speculation: do not raise a finding you cannot point to in code. Mark uncertain items as `hypothesis` with `confidence: low`.
 
-1. **Per module**: read source files, search for anti-patterns, run available linters/static analyzers via `cmd_exec`, cross-reference with the version-specific risk profile from Phase 4.
-2. **Global searches**: use `file_search` to find recurring patterns across the codebase (e.g., `eval(`, `innerHTML`, SQL string concatenation, `console.log` in production, `except:`, `catch(Exception`; for simplification: copy-pasted blocks, wrappers that only delegate, symbols referenced nowhere).
+1. **Per module**: read source files, search for anti-patterns, run available linters/static analyzers via `cmd_exec`, cross-reference with the version-specific risk profile from Phase 4, and load matching stack packs from `references/stacks/` (e.g., `react.md`, `django.md`) only when detected in Phase 2.
+2. **Global & cross-boundary passes**: use `file_search` for recurring patterns (e.g., `eval(`, `innerHTML`, SQL concatenation, `aria-disabled` / `.is-disabled` CSS hover rules, copy-pasted blocks, unreferenced symbols) and trace the top user-triggered async flows end-to-end across module/process boundaries (`UI -> IPC/API -> queue/debounce/worker -> event/response -> UI terminal state`) using the Contract & End-to-End Flow checklist.
 3. **Static analysis**: run any available tools, eslint, pylint, bandit, semgrep, go vet, cargo clippy, npm audit, safety, etc., via `cmd_exec`. Record results. For duplication leads, pre-screen with `scripts/detect-duplicates.py`; treat output as leads to verify, not findings.
 4. **Record each finding** in the Finding Format below with its evidence, then mark confidence accordingly.
 5. **Tracking**: use `task_manage` to track which modules are analyzed vs pending. For large repos, write intermediate results to a state file via `state_persist`.
-6. **Completion criterion**: every module in scope has been reviewed, all findings recorded with evidence, task list shows no pending modules.
+6. **Completion criterion**: every module in scope has been reviewed, the top end-to-end async flows have been traced across boundaries, all findings are recorded with evidence, and the task list shows no pending modules.
 
 ### Subagent Strategy (Phase 5)
 
@@ -104,6 +104,7 @@ When subagents are available, split Phase 5 work by area or module:
 | Module analyst (per module) | Full audit of a module subset | Module list + project map + analysis checklists + finding format | Structured findings |
 | Duplication detector | Cross-module duplication search | All module paths + finding format | Duplication findings |
 | Dead code hunter | Dead code search with reference verification (all reference types, not just imports) | All source paths + finding format | Dead code findings |
+| Contract & flow tracer | End-to-end tracing of main async actions (timeouts, explicit pending/terminal state, silent debounce/cooldown rejections, background refresh chains) | Entry points + IPC/API boundaries + Contract & UI checklists + finding format | Cross-boundary bug/perf findings |
 | Consolidator | Deduplicate, verify, rank findings | All subagent outputs | Consolidated finding list |
 
 Each subagent returns structured findings only (no edits, no plans). Every finding must cite file:line, so the consolidator can verify it.
@@ -121,8 +122,8 @@ The main agent: consolidates, deduplicates, verifies evidence, resolves contradi
    - **Severity**: critical, high, medium, low, info.
    - **Confidence**: confirmed (verified in code), probable (strong evidence), hypothesis (needs validation).
    - **Priority**: P0 (fix now), P1 (fix soon), P2 (fix when convenient), P3 (optional improvement).
-   - **Fix risk**: SAFE (provably affects no behavior: dead code with zero verified references, unused imports) / CAREFUL (improves behavior-neutral code, needs test verification) / RISKY (may change behavior or break contracts, needs explicit user confirmation first).
-5. Determine dependency ordering between findings (e.g., fix A before B because B depends on A). Rank the fix order: highest priority first, RISKY last.
+   - **Fix risk**: `low` (SAFE: provably affects no behavior, e.g., dead code with zero verified references, unused imports) / `medium` (CAREFUL: improves behavior-neutral code, needs test verification) / `high` (RISKY: may change behavior or break contracts, needs explicit user confirmation first).
+5. Determine dependency ordering between findings (e.g., fix A before B because B depends on A). Rank the fix order: highest priority first, `high` (RISKY) last.
 6. **Completion criterion**: a deduplicated, verified, priority-ranked finding list with no unverified evidence.
 
 ## Phase 7: Report
@@ -163,13 +164,14 @@ For each selected finding:
 1. Re-read the current code at the finding location (it may have changed since audit).
 2. Analyze impact: what else depends on this code? Search for references. For renaming/removals, update every call site and any string/dynamic references.
 3. Check `source` references for correct fix approach if version-specific.
-4. Plan the minimal, safe change. Do NOT refactor unrelated code. When consolidating duplication or removing a pass-through, the change must beat the deletion test: inlining must leave the code simpler than the layer it replaced.
-5. Apply the change using `file_write` / file editing tools.
-6. Respect project conventions, style, and architecture detected in Phase 2. A consistent project pattern is a convention even if it looks unconventional. Flag only genuine inconsistency within the project.
-7. Run validation after each batch of 1-5 related changes, not just at the end: fastest check first (lint, typecheck), then the relevant test subset. If a change breaks tests, undo only that fix's edits, record the regression, and move to the next independent change.
-8. Record: what was changed, which finding it resolves, the diff.
-9. Review the diff (e.g. `git diff` when git is available); revert or adjust changes with unexpected side effects.
-10. **Completion criterion**: each selected finding has a recorded fix with diff, or a documented reason it was skipped.
+4. Sweep sibling triggers and exit paths of the same root cause (not only the single line cited in the finding); include related sites in scope or record them as deferred.
+5. Plan the minimal, safe change. Keep unrelated code untouched. When consolidating duplication or removing a pass-through, verify the change beats the deletion test: inlining leaves the code simpler than the layer it replaced.
+6. Apply the change using `file_write` / file editing tools.
+7. Respect project conventions, style, and architecture detected in Phase 2. A consistent project pattern is a convention even if it looks unconventional. Flag only genuine inconsistency within the project.
+8. Run validation after each batch of 1-5 related changes, not just at the end: fastest check first (lint, typecheck), then the relevant test subset. If a change breaks tests, undo only that fix's edits, record the regression, and move to the next independent change.
+9. Record: what was changed, which finding it resolves, the diff.
+10. Review the diff (e.g. `git diff` when git is available); revert or adjust changes with unexpected side effects.
+11. **Completion criterion**: each selected finding has a recorded fix with diff (plus swept siblings or explicit deferrals), or a documented reason it was skipped.
 
 ## Phase 9: Validation
 
@@ -182,7 +184,12 @@ After fixes, run all available checks via `cmd_exec`:
 5. Security scanners.
 6. Build/compile.
 7. App startup smoke test (when reasonable).
-8. Targeted regression tests for modified areas.
+8. Live UI & async-flow smoke check (when the project has a UI and browser/GUI tooling is available; record skipped checks under Limitations):
+   - Force `:hover`, `:active`, and `:focus-visible` on active and in-progress/pseudo-disabled controls in both light and dark themes; check legibility/contrast.
+   - Observe a background refresh with `MutationObserver` (unexpected DOM churn, fleeting loading hints, focus/scroll preservation).
+   - Exercise one slow async action end-to-end: trigger -> pending -> unrelated push mid-flight -> completion -> repeat click during cooldown/debounce.
+   - For desktop apps, daemons, or services, check whether the running/installed artifact predates the built commit and report it.
+9. Targeted regression tests for modified areas.
 
 For projects whose test suite needs seeded data, write a focused script that imports the app and asserts each fix.
 
@@ -213,7 +220,8 @@ When `state_persist` is unavailable: keep findings in context and track progress
 
 ## Restrictions
 
-- Do NOT apply any change without explicit user authorization. `audit-auto` is the only exception: it auto-fixes only confidence=confirmed AND `fix_risk=low` (SAFE) findings.
+- Keep the report honest about product decisions: record spec-faithful behavior that feels noisy to users under the report's UX Observations section (outside defect counts), never as a `BUG-` finding.
+- Do NOT apply any change without explicit user authorization. `audit-auto` is the only exception: it auto-fixes only `confidence=confirmed` AND `fix_risk=low` (SAFE) findings.
 - Do NOT call the ask mechanism with a bare prompt, an empty parameter set, or options outside the catalog entry (including its project-map data source). One question carries one decision.
 - Do NOT commit, push, or switch branches without explicit user authorization.
 - Do NOT modify production code beyond the minimal safe fix for a confirmed finding.

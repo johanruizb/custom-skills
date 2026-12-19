@@ -39,7 +39,11 @@ Grouped by category, in priority order. Each finding carries the full `reference
 
 ### Limitations
 
-- Missing tools, unverified hypotheses, areas not covered.
+- Missing tools, unverified hypotheses, areas or live UI checks not covered, and any running/installed artifact older than the audited build.
+
+### UX Observations (spec-faithful, non-defect)
+
+- Optional notes on behavior that matches the spec/tests yet may feel noisy or surprising to users (excluded from finding counts). Say "None" when empty.
 
 ### Recommended Resolution Order
 
@@ -75,6 +79,7 @@ Grouped by category, in priority order. Each finding carries the full `reference
 | Linter | [command] | passed / failed / not_run |  |
 | Type checker | [command] | passed / failed / not_run |  |
 | Build | [command] | passed / failed / not_run |  |
+| Live UI / behavior check | [browser/smoke script] | passed / failed / not_run | Forced interactive states, refresh stability, async flow, running binary freshness |
 
 Checks that could not run: [name, reason, what the user should run manually].
 
