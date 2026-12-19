@@ -137,7 +137,8 @@ Generate a report containing:
 - Findings grouped by category, each with full structured format.
 - For simplification work: complexity hotspots (modules with most findings, deepest call chains, most duplication).
 - Recommended resolution order.
-- Audit limitations (missing tools, unverified hypotheses, areas not covered).
+- Audit limitations (missing tools, unverified hypotheses, areas or live UI checks not covered).
+- Optional UX observations (spec-faithful behavior that may feel noisy to users, excluded from defect counts).
 
 Present the report to the user. Structure it per `templates/code-health-report.md`. If HTML report was requested and `file_write` is available, generate it (see `references/html-report.md` and `scripts/generate-html-report.py`).
 
@@ -148,12 +149,12 @@ Present the report to the user. Structure it per `templates/code-health-report.m
 Every finding (audit or simplification) uses the field list, enums, and worked examples defined in `references/finding-schema.md`. That file extends `category` with the simplification values (`duplication`, `abstract-cruft`, `dead-code`, `inconsistency`, `complex-flow`) and shows example findings with `PERF-`, `BUG-`, `SEC-`, and `SIMPL-` IDs. Give the schema file path to every analysis subagent.
 
 Two rules bind on top of the schema:
-- Severity grades impact; confidence grades evidence. Fix order ranks by priority first, fix risk last (RISKY only after explicit user confirmation).
+- Severity grades impact; confidence grades evidence. Fix order ranks by priority first, fix risk last (`high` / RISKY only after explicit user confirmation).
 - Dead-code claims of `confirmed` require verification across all reference types (imports, dynamic imports, string references, framework registers, tests, build configs). Unverifiable references cap the confidence at `hypothesis`.
 
 ## Selection of Fixes
 
-After presenting the report: if `config.mode=audit-only`, record `answers.fix_selection_method=audit_only` and skip fixes; if `config.mode=audit-auto`, record `answers.fix_selection_method=all_safe` and use the confirmed SAFE findings; otherwise ask `fix_selection` from `references/user-questions.md`. When the chosen method has a follow-up, ask that catalog entry next and resolve the answer to concrete finding IDs. Any selection that resolves to a RISKY finding requires `risky_confirmation` from the catalog before Phase 8. Record the method and resolved IDs in `answers`.
+After presenting the report: if `config.mode=audit-only`, record `answers.fix_selection_method=audit_only` and skip fixes; if `config.mode=audit-auto`, record `answers.fix_selection_method=all_safe` and use the confirmed `fix_risk=low` (SAFE) findings; otherwise ask `fix_selection` from `references/user-questions.md`. When the chosen method has a follow-up, ask that catalog entry next and resolve the answer to concrete finding IDs. Any selection that resolves to a `fix_risk=high` (RISKY) finding requires `risky_confirmation` from the catalog before Phase 8. Record the method and resolved IDs in `answers`.
 
 **Completion criterion**: every selected fix maps to a finding ID, the method and details are recorded in `answers`, or `audit_only`/`cancel` is recorded.
 
