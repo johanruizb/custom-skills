@@ -100,15 +100,15 @@ npx skills add johanruizb/custom-skills --skill goal-runner --global
 
 ### release-to-github
 
-Install or update a project-specific, interactive bash release wizard (`scripts/release-wizard.sh`) built on the `wizard` skill's terminal UX. Instead of having an AI agent re-run manual release steps on every tag, a survey inspects the repository's manifests, lockfiles, changelog format, git hooks, and publish targets once, confirms the stage map, and generates a deterministic script tailored to the project.
+Install, update, or run a project-specific bash release wizard (`scripts/release-wizard.sh`) built on UX primitives adapted from `wizard`. A repository survey inspects manifests, lockfiles, default branch, changelog format, git hooks, check placement, and publish targets once, confirms the stage map, and generates a deterministic, retry-safe script.
 
-The generated script supports interactive stage-by-stage releases as well as `--check` (read-only validation and SemVer proposal), `--version X.Y.Z`, and `--yes` modes — handling preflight checks, Conventional Commits → SemVer (`0.x`-aware) proposals, `## [Unreleased]` changelog cuts with compare links, temporary worktree commits when `main` blocks direct commits, annotated tags (`--cleanup=verbatim`), final confirmation gates, push, and GitHub/registry publishing with exact failure recovery commands.
+The generated script supports interactive releases as well as `--check` (strictly read-only validation and SemVer proposal), `--version X.Y.Z`, and `--yes` modes. Pre-release checks and final confirmation run **before** mutating git (with an optional `run_post_bump_checks` hook for repos that verify the bumped commit), `release/vX.Y.Z` branches are opt-in, remote refs/GitHub Releases hard-block collisions while local-only leftover refs remain recoverable, pushes run via `git push --atomic`, and `finish_release` prints exact recovery commands for every outcome.
 
 **Structure:**
 
-- `SKILL.md`: Four-phase workflow (`Survey → Scope Stages → Author → Verify & Hand Off`), `wizard` integration, and release invariants
-- `templates/release-wizard.sh`: Base bash release wizard combining `wizard` UX primitives with SemVer, changelog, and CLI scaffolding
-- `references/release-patterns.md`: Recipes for Node/Rust/Python manifests & lockfiles, protected-branch worktrees, changelog modes, and publish targets
+- `SKILL.md`: Four-phase workflow (`Survey → Scope Stages → Author → Verify & Hand Off`), retry-safe stage order, and Bash/portability invariants
+- `templates/release-wizard.sh`: Base bash release wizard with read-only sync/remote checks, SemVer proposals, changelog cuts, atomic push, and failure recovery
+- `references/release-patterns.md`: Portable recipes for Node/Rust/Python manifests & lockfiles, protected-branch worktrees, post-bump checks, opt-in release branches, and publish targets
 - `references/examples.md`: Calibrated examples from a minimal Node CLI up to a multi-target Tauri/Cargo app (`greenhouse-launcher`)
 
 **Install:**

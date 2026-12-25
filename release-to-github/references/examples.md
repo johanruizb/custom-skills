@@ -1,12 +1,14 @@
 # Release Wizard Examples
 
-Two calibrated implementations showing how `templates/release-wizard.sh` adapts from a minimal single-package repository to a multi-target desktop application.
+Two calibrated implementations showing how `templates/release-wizard.sh` adapts from a minimal single-package repository (pre-mutation checks, no release branch) to a multi-target desktop application (protected `main` worktree, opt-in release branch, post-bump verifier).
 
 ## Example 1: Standard Node / CLI Repo (`package.json` + `gh release create`)
 
-For a simple repository with `package.json`, `package-lock.json`, `CHANGELOG.md` (`## [Unreleased]`), `npm test`, and GitHub Releases (no worktree workaround, no external builders):
+Minimal repository with `package.json`, `package-lock.json`, `CHANGELOG.md` (`## [Unreleased]`), `npm test`, and GitHub Releases (`USE_RELEASE_BRANCH=0`, no worktree workaround). Because `npm test` runs in `stage_gate` **before** `stage_prepare`, a failing test or declined confirmation leaves git completely clean for retrying the same version.
 
 ```bash
+USE_RELEASE_BRANCH=0
+
 read_manifest_version() {
   node -p "require('./package.json').version"
 }
@@ -17,14 +19,22 @@ bump_manifest_version() {
   fi
 }
 
+# Chain multiple commands with && (set -e is disabled inside `if ! fn; then`).
+run_release_checks() {
+  npm test >"$CHECK_LOG" 2>&1
+}
+
 stage_preflight() {
   stage "Preflight"
-  say "Checking clean tree, Node toolchain, and GitHub CLI auth."
+  say "Checking branch, clean tree, remote sync, Node toolchain, and GitHub CLI auth."
 
-  local branch dirty
+  local branch dirty local_head remote_head file cmd
   branch="$(git symbolic-ref --quiet --short HEAD || true)"
   [[ -n "$branch" ]] || die "HEAD is detached."
-  DEFAULT_BRANCH="$branch"
+
+  DEFAULT_BRANCH="$(detect_default_branch)"
+  [[ -n "$DEFAULT_BRANCH" ]] || die "Set EXPECTED_BRANCH in scripts/release-wizard.sh."
+  [[ "$branch" == "$DEFAULT_BRANCH" ]] || die "On branch '$branch'; switch to '$DEFAULT_BRANCH'."
 
   dirty="$(git status --porcelain)"
   [[ -z "$dirty" ]] || die "Working tree is dirty. Commit or stash changes first."
@@ -36,42 +46,63 @@ stage_preflight() {
     command -v "$cmd" >/dev/null 2>&1 || die "Missing $cmd in PATH."
   done
   gh auth status >/dev/null 2>&1 || die "Run: gh auth login"
-}
 
-stage_prepare() {
-  stage "Prepare commit, tag & branch"
-  bump_manifest_version
-  grep -q "^## \[$VERSION\]" CHANGELOG.md || cut_changelog
-
-  git add package.json CHANGELOG.md
-  [[ -f package-lock.json ]] && git add package-lock.json
-  git commit -m "chore(release): v$VERSION"
-  git branch "$BRANCH" HEAD
-
-  local section subject tag_message
-  section="$(changelog_section "$VERSION")"
-  subject="$(changelog_section "$VERSION" | grep -m1 '^- ' | sed 's/^- //' || true)"
-  [[ -n "$subject" ]] || subject="Release v$VERSION"
-  tag_message="$(mktemp)"
-  printf '%s\n\n%s\n' "$subject" "$section" > "$tag_message"
-  git tag -a "v$VERSION" -F "$tag_message" --cleanup=verbatim
-  rm -f "$tag_message"
+  remote_head="$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | awk 'NR == 1 { print $1 }')" ||
+    die "Could not query origin/$DEFAULT_BRANCH."
+  if [[ -n "$remote_head" ]]; then
+    local_head="$(git rev-parse HEAD)"
+    if [[ "$remote_head" != "$local_head" ]]; then
+      git cat-file -e "${remote_head}^{commit}" 2>/dev/null &&
+        git merge-base --is-ancestor "$remote_head" HEAD ||
+        die "Local $DEFAULT_BRANCH is behind or diverged from origin/$DEFAULT_BRANCH."
+    fi
+  fi
 }
 
 stage_gate() {
-  stage "Final gate"
+  stage "Checks & gate"
   CHECK_LOG="/tmp/release-check-v$VERSION.log"
-  say "Running npm test (log: $CHECK_LOG)..."
-  if ! npm test >"$CHECK_LOG" 2>&1; then
+  say "Running npm test before modifying git (log: $CHECK_LOG)..."
+  if ! run_release_checks; then
     DEPLOY_STATUS="checks_failed"
     finish_release
     exit 1
   fi
-  (( ASSUME_YES )) || confirm "Push $DEFAULT_BRANCH, $BRANCH, tag v$VERSION and publish?" || {
+  (( ASSUME_YES )) || confirm "Prepare commit and tag, push $DEFAULT_BRANCH, and publish v$VERSION?" || {
     DEPLOY_STATUS="skipped"
     finish_release
     exit 0
   }
+}
+
+stage_prepare() {
+  stage "Prepare commit & tag"
+  BASE_HEAD="$(git rev-parse HEAD)"
+  bump_manifest_version || fail_prepare "Failed to bump package.json."
+  has_changelog_version "$VERSION" || cut_changelog
+
+  git add package.json CHANGELOG.md || fail_prepare "Failed to stage release files."
+  if [[ -f package-lock.json ]]; then
+    git add package-lock.json || fail_prepare "Failed to stage package-lock.json."
+  fi
+  git commit -m "chore(release): v$VERSION" || fail_prepare "Release commit failed."
+  RELEASE_COMMIT="$(git rev-parse --short HEAD)"
+
+  if (( CLEAN_STALE_TAG )); then
+    git tag -d "v$VERSION" >/dev/null || fail_prepare "Failed to delete stale local tag v$VERSION."
+    CLEAN_STALE_TAG=0
+  fi
+
+  local section subject tag_message
+  section="$(changelog_section "$VERSION")"
+  subject="$(first_changelog_bullet "$VERSION")"
+  [[ -n "$subject" ]] || subject="Release v$VERSION"
+  tag_message="$(mktemp)"
+  register_tmp "$tag_message"
+  printf '%s\n\n%s\n' "$subject" "$section" > "$tag_message"
+  git tag -a "v$VERSION" -F "$tag_message" --cleanup=verbatim || fail_prepare "Failed to create tag v$VERSION."
+  rm -f "$tag_message"
+  CREATED_TAG=1
 }
 ```
 
@@ -79,28 +110,79 @@ stage_gate() {
 
 ## Example 2: Multi-Target Tauri / Rust + Node App (`greenhouse-launcher`)
 
-Real-world pattern from `greenhouse-launcher/scripts/release-wizard.sh` solving five hard repo constraints in code instead of relying on an agent to remember them:
+Exception pattern where a verifier (`npm run release -- --check-only`) checks the bumped commit before `npm run release -- --verified-head <sha>` builds and publishes:
 
-1. **Workspace version + lockfile**: version lives only in `[workspace.package].version` of `Cargo.toml`; `cargo metadata --format-version 1 --offline` refreshes `Cargo.lock` and verifies all workspace crates match `$VERSION`.
+1. **Workspace version + lockfile**: version lives in `[workspace.package].version` of `Cargo.toml`, edited portably with `awk` + `mktemp`, then verified and synced with `cargo metadata --format-version 1 --offline`.
 2. **Host toolchain & secret preflight**: checks `pre-commit` hook installation, `docker -c default info`, `makensis`, `cargo-xwin`, `rustup` Windows target, `.env`, `node_modules/.bin/vitest`, and `node scripts/release.mjs --check-secrets`.
-3. **Pre-commit `no-commit-to-branch` on `main`**: creates a temporary `git worktree`, symlinks `target/` so Rust hooks do not recompile from scratch, commits with one automatic retry if hooks reformat files, tags with `--cleanup=verbatim`, fast-forwards `main`, and removes the worktree.
-4. **Logs outside the repo**: `npm run release -- --check-only` logs to `/tmp/greenhouse-check-v$VERSION.log` and `npm run release -- --verified-head <sha>` logs to `/tmp/greenhouse-release-v$VERSION.log`, because `npm run release` aborts if any untracked log dirties the tree.
-5. **Actionable failure states**: `finish_release` branches on `ok`, `failed`, `checks_failed`, and `skipped`, printing exact recovery commands (e.g., `npm run release` or `gh release edit v$VERSION --draft=false --latest`).
+3. **Pre-commit `no-commit-to-branch` on `main` + post-bump verifier**: creates a temporary `git worktree` (symlinking `target/`), commits with one retry only when hooks reformatted files, runs `run_post_bump_checks` (`--check-only`) **inside the worktree before** creating the tag/release branch or fast-forwarding `main`. A failed `--check-only` leaves `main` untouched.
+4. **Logs outside the repo**: logs `--check-only` to `/tmp/greenhouse-check-v$VERSION.log` and `--verified-head` to `/tmp/greenhouse-release-v$VERSION.log`, surfacing `LOG_FILE` in `finish_release` on failure.
+5. **Opt-in release branch**: sets `USE_RELEASE_BRANCH=1` because this repo explicitly maintains `release/vX.Y.Z`.
 
-Key customized stages from `greenhouse-launcher`:
+Key customized state and stages:
 
 ```bash
+USE_RELEASE_BRANCH=1
+ON_MAIN=0
+WORKTREE=""
+LOG_FILE=""
+MANIFEST_FILES=(Cargo.toml Cargo.lock CHANGELOG.md)
+
+read_manifest_version() {
+  awk '
+    /^\[workspace\.package\]/ { in_sec = 1; next }
+    /^\[/ { in_sec = 0 }
+    in_sec && /^version[[:space:]]*=/ {
+      sub(/^[^=]*=[[:space:]]*["'\'']/, "")
+      sub(/["'\''].*$/, "")
+      print
+      found = 1
+    }
+    END { if (!found) exit 1 }
+  ' Cargo.toml
+}
+
+bump_manifest_version() {
+  if [[ "$(read_manifest_version)" != "$VERSION" ]]; then
+    local tmp
+    tmp="$(mktemp)"
+    register_tmp "$tmp"
+    awk -v v="$VERSION" '
+      /^\[workspace\.package\]/ { in_sec = 1; print; next }
+      /^\[/ { in_sec = 0 }
+      in_sec && !done && /^version[[:space:]]*=/ {
+        sub(/["'\''][^"'\'']*["'\'']/, "\"" v "\"")
+        done = 1
+      }
+      { print }
+      END { if (!done) exit 2 }
+    ' Cargo.toml > "$tmp" || return 1
+    cat "$tmp" > Cargo.toml
+    rm -f "$tmp"
+  fi
+  [[ "$(read_manifest_version)" == "$VERSION" ]] || return 1
+  cargo metadata --format-version 1 --offline >/dev/null 2>"/tmp/greenhouse-cargo-metadata-v$VERSION.err" || {
+    note "cargo metadata error log: /tmp/greenhouse-cargo-metadata-v$VERSION.err"
+    return 1
+  }
+}
+
+run_post_bump_checks() {
+  npm run release -- --check-only 2>&1 | tee "$CHECK_LOG"
+}
+
 stage_preflight() {
   stage "Preflight"
-  say "Verifying host toolchain, hooks, and release secrets."
+  say "Verifying branch, host toolchain, hooks, and release secrets."
 
   local branch dirty hook cmd file
   branch="$(git symbolic-ref --quiet --short HEAD || true)"
   [[ -n "$branch" ]] || die "HEAD is detached."
+  DEFAULT_BRANCH="$(detect_default_branch)"
+  [[ -n "$DEFAULT_BRANCH" ]] || die "Set EXPECTED_BRANCH in scripts/release-wizard.sh."
+  [[ "$branch" == "$DEFAULT_BRANCH" ]] || die "On branch '$branch'; switch to '$DEFAULT_BRANCH'."
   if [[ "$branch" == "main" || "$branch" == "master" ]]; then
     ON_MAIN=1
-    DEFAULT_BRANCH="$branch"
-    note "On $branch: release commit uses a temporary worktree and fast-forwards $branch."
+    note "On $branch: release commit runs in a temporary worktree before fast-forwarding $branch."
   fi
 
   dirty="$(git status --porcelain)"
@@ -124,62 +206,76 @@ stage_preflight() {
   gh auth status >/dev/null 2>&1 || die "Run: gh auth login"
   [[ -f .env ]] || die "Missing production .env."
   [[ -x node_modules/.bin/vitest ]] || die "Run: npm ci"
-  node scripts/release.mjs --check-secrets || exit 1
+  node scripts/release.mjs --check-secrets || die "Secret check failed."
 }
 
 stage_prepare() {
-  stage "Commit, tag & branch"
+  stage "Commit, verify, tag & branch"
+  BASE_HEAD="$(git rev-parse HEAD)"
+
   if (( ON_MAIN )); then
+    if (( CLEAN_STALE_BRANCH )); then
+      git branch -D "$BRANCH" >/dev/null || fail_prepare "Failed to delete stale local branch $BRANCH."
+      CLEAN_STALE_BRANCH=0
+    fi
     WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/greenhouse-release-v$VERSION.XXXXXX")"
-    git worktree add -b "$BRANCH" "$WORKTREE" HEAD >/dev/null || die "Failed to create worktree."
+    git worktree add -b "$BRANCH" "$WORKTREE" HEAD >/dev/null || fail_prepare "Failed to create worktree."
     [[ -d "$ROOT/target" ]] && ln -s "$ROOT/target" "$WORKTREE/target"
-    cd "$WORKTREE"
+    cd "$WORKTREE" || fail_prepare "Could not enter worktree."
   fi
 
-  if [[ "$(read_cargo_version)" != "$VERSION" ]]; then
-    sed -i "/^\[workspace\.package\]/,/^\[/ s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
-  fi
-  cargo metadata --format-version 1 --offline >/dev/null 2>/tmp/greenhouse-cargo-metadata.err ||
-    die "cargo metadata failed."
-  grep -q "^## \[$VERSION\]" CHANGELOG.md || cut_changelog
+  bump_manifest_version || fail_prepare "Failed to bump Cargo.toml / Cargo.lock."
+  has_changelog_version "$VERSION" || cut_changelog
 
-  git add Cargo.toml Cargo.lock CHANGELOG.md
+  git add "${MANIFEST_FILES[@]}" || fail_prepare "Failed to stage release files."
   if ! git commit -m "chore(release): v$VERSION"; then
-    git add Cargo.toml Cargo.lock CHANGELOG.md
-    git commit -m "chore(release): v$VERSION" || die "Release commit failed."
+    if [[ -n "$(git diff --name-only)" ]]; then
+      git add "${MANIFEST_FILES[@]}" || fail_prepare "Failed to re-stage reformatted files."
+      git commit -m "chore(release): v$VERSION" || fail_prepare "Release commit failed."
+    else
+      fail_prepare "Release commit failed."
+    fi
   fi
-  (( ! ON_MAIN )) && git switch -c "$BRANCH"
+  RELEASE_COMMIT="$(git rev-parse --short HEAD)"
 
-  local section subject tag_message
-  section="$(changelog_section "$VERSION")"
-  subject="$(changelog_section "$VERSION" | grep -m1 '^- ' | sed 's/^- //' || true)"
-  [[ -n "$subject" ]] || subject="Greenhouse v$VERSION"
-  tag_message="$(mktemp)"
-  printf '%s\n\n%s\n' "$subject" "$section" > "$tag_message"
-  git tag -a "v$VERSION" -F "$tag_message" --cleanup=verbatim
-  rm -f "$tag_message"
-
-  if (( ON_MAIN )); then
-    cd "$ROOT"
-    git merge --ff-only "$BRANCH" || die "Failed to fast-forward $DEFAULT_BRANCH."
-    [[ -L "$WORKTREE/target" ]] && rm -f "$WORKTREE/target"
-    git worktree remove "$WORKTREE" && WORKTREE="" || SKIPPED+=("remove temp worktree: $WORKTREE")
-  fi
-}
-
-stage_gate() {
-  stage "Final gate"
   CHECK_LOG="/tmp/greenhouse-check-v$VERSION.log"
-  if ! npm run release -- --check-only 2>&1 | tee "$CHECK_LOG"; then
-    DEPLOY_STATUS="checks_failed"
+  if ! run_post_bump_checks; then
+    cd "$ROOT" || true
+    DEPLOY_STATUS="post_checks_failed"
     finish_release
     exit 1
   fi
-  (( ASSUME_YES )) || confirm "Push branch, tag, and $DEFAULT_BRANCH, and publish?" || {
-    DEPLOY_STATUS="skipped"
-    finish_release
-    exit 0
-  }
+
+  if (( CLEAN_STALE_TAG )); then
+    git tag -d "v$VERSION" >/dev/null || fail_prepare "Failed to delete stale local tag v$VERSION."
+    CLEAN_STALE_TAG=0
+  fi
+
+  local section subject tag_message
+  section="$(changelog_section "$VERSION")"
+  subject="$(first_changelog_bullet "$VERSION")"
+  [[ -n "$subject" ]] || subject="Greenhouse v$VERSION"
+  tag_message="$(mktemp)"
+  register_tmp "$tag_message"
+  printf '%s\n\n%s\n' "$subject" "$section" > "$tag_message"
+  git tag -a "v$VERSION" -F "$tag_message" --cleanup=verbatim || fail_prepare "Failed to create tag v$VERSION."
+  rm -f "$tag_message"
+  CREATED_TAG=1
+
+  if (( ON_MAIN )); then
+    cd "$ROOT" || fail_prepare "Could not return to $ROOT."
+    git merge --ff-only "$BRANCH" || fail_prepare "Failed to fast-forward $DEFAULT_BRANCH."
+    CREATED_BRANCH=1
+    [[ -L "$WORKTREE/target" ]] && rm -f "$WORKTREE/target"
+    git worktree remove "$WORKTREE" && WORKTREE="" || SKIPPED+=("remove temp worktree: $WORKTREE")
+  else
+    if (( CLEAN_STALE_BRANCH )); then
+      git branch -D "$BRANCH" >/dev/null || fail_prepare "Failed to delete stale local branch $BRANCH."
+      CLEAN_STALE_BRANCH=0
+    fi
+    git branch "$BRANCH" HEAD || fail_prepare "Failed to create branch $BRANCH."
+    CREATED_BRANCH=1
+  fi
 }
 
 stage_deploy() {
@@ -192,6 +288,9 @@ stage_deploy() {
     RELEASE_URL="$(gh release view "v$VERSION" --json url --jq .url 2>/dev/null || true)"
   else
     DEPLOY_STATUS="failed"
+    note "Release log: $LOG_FILE"
   fi
 }
 ```
+
+In `finish_release`, print `LOG_FILE` under the `failed` branch when non-empty, and invoke `cleanup_worktree_hint` from `references/release-patterns.md` for `prepare_failed` and `post_checks_failed`.
