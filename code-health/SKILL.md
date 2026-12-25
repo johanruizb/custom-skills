@@ -224,7 +224,7 @@ When `state_persist` is unavailable: keep findings in context and track progress
 - Keep the report honest about product decisions: record spec-faithful behavior that feels noisy to users under the report's UX Observations section (outside defect counts), never as a `BUG-` finding.
 - Do NOT apply any change without explicit user authorization. `audit-auto` is the only exception: it auto-fixes only `confidence=confirmed` AND `fix_risk=low` (SAFE) findings.
 - Do NOT call the ask mechanism with a bare prompt, an empty parameter set, or options outside the catalog entry (including its project-map data source). One question carries one decision.
-- Do NOT commit, push, or switch branches without explicit user authorization.
+- Keep changes local on the current branch; obtain explicit user authorization before pushing or switching branches.
 - Do NOT modify production code beyond the minimal safe fix for a confirmed finding.
 - Do NOT claim validation passed if it was not executed.
 - Do NOT assume tools, commands, or frameworks exist before inspecting the project.
