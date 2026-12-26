@@ -7,6 +7,7 @@
 #   scripts/release-wizard.sh --check                # validate and print proposal; write nothing
 #   scripts/release-wizard.sh --version 1.2.0        # skip the version prompt
 #   scripts/release-wizard.sh --version 1.2.0 --yes  # unattended
+#   scripts/release-wizard.sh --verbose              # stream full check/build output
 
 set -euo pipefail
 
@@ -30,6 +31,7 @@ TOTAL_STAGES=0
 _STAGE_INDEX=0
 SKIPPED=()
 TMP_FILES=()
+_ACTIVE_PID=""
 
 register_tmp() {
   TMP_FILES+=("$1")
@@ -37,6 +39,11 @@ register_tmp() {
 
 cleanup_tmp() {
   local f
+  if [[ -n "${_ACTIVE_PID:-}" ]]; then
+    kill "$_ACTIVE_PID" 2>/dev/null || true
+    wait "$_ACTIVE_PID" 2>/dev/null || true
+    _ACTIVE_PID=""
+  fi
   if (( ${#TMP_FILES[@]} )); then
     for f in "${TMP_FILES[@]}"; do
       if [[ -n "$f" ]]; then rm -f "$f"; fi
@@ -87,6 +94,149 @@ ask() {
   printf -v "$key" '%s' "$input"
 }
 
+_has_live_tty() {
+  [[ -t 1 && "${TERM:-}" != "dumb" ]]
+}
+
+_format_elapsed() {
+  local secs="${1:-0}"
+  printf '%02d:%02d' $((secs / 60)) $((secs % 60))
+}
+
+_term_cols() {
+  local cols=""
+  if command -v tput >/dev/null 2>&1; then
+    cols="$(tput cols 2>/dev/null || true)"
+  fi
+  if [[ "$cols" =~ ^[0-9]+$ ]] && (( cols >= 40 )); then
+    printf '%s' "$cols"
+  else
+    printf '80'
+  fi
+}
+
+_last_log_line() {
+  local log="$1" start_bytes="${2:-0}" cur_bytes delta slice
+  [[ -f "$log" ]] || return 0
+  cur_bytes="$(wc -c < "$log" | tr -d '[:space:]')"
+  [[ "$cur_bytes" =~ ^[0-9]+$ ]] || return 0
+  delta=$((cur_bytes - start_bytes))
+  (( delta > 0 )) || return 0
+  slice="$delta"
+  (( slice > 4096 )) && slice=4096
+  tail -c "$slice" "$log" | tr '\r' '\n' | awk '
+    {
+      gsub(/\033\[[0-9;?]*[ -\/]*[@-~]/, "")
+      gsub(/[\001-\037\177]/, "")
+      gsub(/[[:space:]]+/, " ")
+      sub(/^ /, "")
+      sub(/ $/, "")
+      if ($0 != "") last = $0
+    }
+    END { if (last != "") print last }
+  '
+}
+
+_show_log_tail() {
+  local log="$1" lines="${2:-25}"
+  [[ -n "$log" && -s "$log" ]] || return 0
+  printf '\n'
+  note "  last $lines lines of $log:"
+  tail -n "$lines" "$log" | sed 's/^/    /'
+}
+
+# Run a long-running check, build, lockfile sync, or publish command with live
+# progress while persisting full output to CHECK_LOG.
+#   - Interactive TTY (default): single-line spinner, elapsed time, latest line
+#   - Non-TTY (default): start line + 15s heartbeat lines
+#   - --verbose: stream full output via `tee -a`
+run_logged() {
+  local label="$1"
+  shift
+  local log="${CHECK_LOG:-/tmp/release-v${VERSION:-run}.log}"
+  local start_secs="$SECONDS" elapsed=0 rc=0
+
+  if (( VERBOSE )); then
+    step "$label (log: $log)"
+    printf '\n==> %s\n' "$label" >> "$log"
+    if "$@" 2>&1 | tee -a "$log"; then
+      elapsed=$((SECONDS - start_secs))
+      printf '  %s✓%s %s %s(%s)%s\n' "$GREEN" "$RESET" "$label" "$DIM" "$(_format_elapsed "$elapsed")" "$RESET"
+      LAST_LOG=""
+      return 0
+    else
+      rc=$?
+      elapsed=$((SECONDS - start_secs))
+      printf '  %s✗%s %s %s(%s · log: %s)%s\n' "$RED" "$RESET" "$label" "$DIM" "$(_format_elapsed "$elapsed")" "$log" "$RESET"
+      LAST_LOG="$log"
+      return "$rc"
+    fi
+  fi
+
+  local start_bytes pid latest="" last_poll=-1 last_hb=0 cols line max_len i=0
+  local frames=("|" "/" "-" "\\")
+  printf '\n==> %s\n' "$label" >> "$log"
+  start_bytes="$(wc -c < "$log" | tr -d '[:space:]')"
+  [[ "$start_bytes" =~ ^[0-9]+$ ]] || start_bytes=0
+
+  "$@" >>"$log" 2>&1 &
+  pid=$!
+  _ACTIVE_PID="$pid"
+
+  if _has_live_tty; then
+    while kill -0 "$pid" 2>/dev/null; do
+      elapsed=$((SECONDS - start_secs))
+      if (( elapsed != last_poll )); then
+        last_poll="$elapsed"
+        cols="$(_term_cols)"
+        latest="$(_last_log_line "$log" "$start_bytes")"
+      fi
+      line="${frames[i % 4]} $label [$(_format_elapsed "$elapsed")]"
+      if [[ -n "$latest" ]]; then
+        line="$line · $latest"
+      fi
+      max_len=$((cols - 4))
+      if (( ${#line} > max_len )); then
+        line="${line:0:max_len-3}..."
+      fi
+      printf '\r\033[K  %s%s%s' "$BLUE" "$line" "$RESET"
+      i=$((i + 1))
+      sleep 0.2
+    done
+  else
+    step "$label (log: $log)"
+    while kill -0 "$pid" 2>/dev/null; do
+      elapsed=$((SECONDS - start_secs))
+      if (( elapsed - last_hb >= 15 )); then
+        last_hb="$elapsed"
+        latest="$(_last_log_line "$log" "$start_bytes")"
+        if [[ -n "$latest" ]]; then
+          note "still running: $label [$(_format_elapsed "$elapsed")] · $latest"
+        else
+          note "still running: $label [$(_format_elapsed "$elapsed")]"
+        fi
+      fi
+      sleep 1
+    done
+  fi
+
+  wait "$pid" || rc=$?
+  _ACTIVE_PID=""
+  elapsed=$((SECONDS - start_secs))
+
+  if _has_live_tty; then
+    printf '\r\033[K'
+  fi
+  if (( rc == 0 )); then
+    printf '  %s✓%s %s %s(%s)%s\n' "$GREEN" "$RESET" "$label" "$DIM" "$(_format_elapsed "$elapsed")" "$RESET"
+    LAST_LOG=""
+  else
+    printf '  %s✗%s %s %s(%s · log: %s)%s\n' "$RED" "$RESET" "$label" "$DIM" "$(_format_elapsed "$elapsed")" "$log" "$RESET"
+    LAST_LOG="$log"
+  fi
+  return "$rc"
+}
+
 # ──────────────────────────────────────────────────────────────────────────
 # Release state & CLI
 # ──────────────────────────────────────────────────────────────────────────
@@ -102,6 +252,7 @@ VERSION=""
 VERSION_ARG=""
 ASSUME_YES=0
 CHECK_ONLY=0
+VERBOSE=0
 LAST_TAG=""
 LAST_VERSION=""
 DEFAULT_BRANCH=""
@@ -110,6 +261,7 @@ DATE=""
 SHORT_HASH=""
 COMPARE=""
 CHECK_LOG=""
+LAST_LOG=""
 BASE_HEAD=""
 RELEASE_COMMIT=""
 CREATED_TAG=0
@@ -128,6 +280,7 @@ Usage: scripts/release-wizard.sh [options]
   --version X.Y.Z   Set target version (with or without leading v)
   --check           Validate state and print proposal without writing
   --yes, -y         Run non-interactively (requires --version)
+  --verbose, -v     Stream full check and build output
   -h, --help        Show this help
 EOF
 }
@@ -164,6 +317,10 @@ parse_args() {
         CHECK_ONLY=1
         shift
         ;;
+      --verbose|-v)
+        VERBOSE=1
+        shift
+        ;;
       -h|--help)
         usage
         exit 0
@@ -189,6 +346,9 @@ banner_release() {
   elif (( ASSUME_YES )); then
     printf '%s  --yes mode: unattended run for %s.%s\n' "$DIM" "$VERSION_ARG" "$RESET"
   fi
+  if (( VERBOSE )); then
+    printf '%s  --verbose mode: streaming full check/build output.%s\n' "$DIM" "$RESET"
+  fi
   if (( !CHECK_ONLY && !ASSUME_YES )); then
     pause "Press Enter to start."
   fi
@@ -208,20 +368,23 @@ read_manifest_version() {
 }
 
 # CUSTOMIZE: bump manifest + sync lockfiles to "$VERSION".
+# Wrap slow lockfile refreshes with: run_logged "Syncing lockfile" <cmd>
 bump_manifest_version() {
   printf '%s\n' "$VERSION" > VERSION
 }
 
-# CUSTOMIZE: run pre-mutation tests/build checks; write output to "$CHECK_LOG".
-# Bash disables `set -e` inside functions called by `if ! fn; then`, so chain
-# multiple commands with `&&` (or `|| return 1`).
+# CUSTOMIZE: run pre-mutation tests/build checks via run_logged so progress stays
+# live and full output persists to "$CHECK_LOG". Bash disables `set -e` inside
+# functions called by `if ! fn; then`, so chain commands with `&&`.
+# Example: run_logged "Tests" npm test && run_logged "Build" npm run build
 run_release_checks() {
   : > "$CHECK_LOG"
 }
 
 # CUSTOMIZE: optional verifier for repos that must check the bumped HEAD commit
 # (e.g., manifest == changelog == commit checks). Runs inside stage_prepare
-# before creating the tag or optional release branch. Chain commands with `&&`.
+# before creating the tag or optional release branch. Wrap commands with
+# run_logged and chain with `&&`.
 run_post_bump_checks() {
   return 0
 }
@@ -547,9 +710,11 @@ stage_preflight() {
   for cmd in git gh; do
     command -v "$cmd" >/dev/null 2>&1 || die "Missing $cmd in PATH."
   done
+  step "Checking GitHub CLI authentication..."
   gh auth status >/dev/null 2>&1 || die "gh is not authenticated. Run: gh auth login"
 
   git remote get-url origin >/dev/null 2>&1 || die "Missing git remote 'origin'."
+  step "Checking remote sync with origin/$DEFAULT_BRANCH..."
   if ! remote_head="$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | awk 'NR == 1 { print $1 }')"; then
     die "Could not query origin/$DEFAULT_BRANCH."
   fi
@@ -569,6 +734,7 @@ stage_preflight() {
 stage_version() {
   stage "Version"
   local current_version range proposal proposed reason
+  step "Querying remote tags on origin..."
   LAST_TAG="$(last_tag)"
   LAST_VERSION="${LAST_TAG#v}"
 
@@ -648,13 +814,14 @@ stage_changelog() {
 stage_gate() {
   stage "Checks & gate"
   CHECK_LOG="/tmp/release-check-v$VERSION.log"
-  note "Running pre-release checks before touching git (log: $CHECK_LOG)..."
+  : > "$CHECK_LOG"
+  say "Running pre-release checks before touching git (log: $CHECK_LOG)"
   if ! run_release_checks; then
     DEPLOY_STATUS="checks_failed"
     finish_release
     exit 1
   fi
-  note "Checks passed."
+  note "Pre-release checks passed."
   printf '\n'
 
   say "Review before preparing commit, tag, push, and publish:"
@@ -689,6 +856,8 @@ stage_prepare() {
   BASE_HEAD="$(git rev-parse HEAD)"
   say "Bumping version to $VERSION and cutting CHANGELOG.md."
 
+  CHECK_LOG="/tmp/release-prepare-v$VERSION.log"
+  : > "$CHECK_LOG"
   bump_manifest_version || fail_prepare "Failed to bump manifest version."
   if ! has_changelog_version "$VERSION"; then
     cut_changelog
@@ -703,10 +872,12 @@ stage_prepare() {
   if [[ -f VERSION ]]; then
     git add VERSION || fail_prepare "Failed to stage VERSION."
   fi
+  step "Creating release commit..."
   git commit -m "chore(release): v$VERSION" || fail_prepare "Release commit failed."
   RELEASE_COMMIT="$(git rev-parse --short HEAD)"
 
   CHECK_LOG="/tmp/release-post-check-v$VERSION.log"
+  : > "$CHECK_LOG"
   if ! run_post_bump_checks; then
     DEPLOY_STATUS="post_checks_failed"
     finish_release
@@ -795,8 +966,9 @@ finish_release() {
       ;;
     checks_failed)
       warn "status: pre-release checks failed; nothing in git was modified"
-      note "  log:   $CHECK_LOG"
+      note "  log:   ${LAST_LOG:-$CHECK_LOG}"
       note "  retry: scripts/release-wizard.sh --version $VERSION"
+      _show_log_tail "${LAST_LOG:-$CHECK_LOG}" 25
       ;;
     skipped)
       note "  status:  cancelled; nothing in git was modified"
@@ -812,12 +984,17 @@ finish_release() {
       else
         note "  inspect:     git status && git diff"
       fi
+      if [[ -n "$LAST_LOG" ]]; then
+        note "  log:   $LAST_LOG"
+        _show_log_tail "$LAST_LOG" 25
+      fi
       ;;
     post_checks_failed)
       warn "status: post-bump checks failed; no tag or release branch was created and nothing was pushed"
-      note "  log:         $CHECK_LOG"
+      note "  log:         ${LAST_LOG:-$CHECK_LOG}"
       if [[ -n "$BASE_HEAD" ]]; then note "  undo commit: git reset --hard $BASE_HEAD"; fi
       note "  retry:       scripts/release-wizard.sh --version $VERSION"
+      _show_log_tail "${LAST_LOG:-$CHECK_LOG}" 25
       ;;
     push_failed)
       warn "status: push failed; nothing was published"
@@ -828,6 +1005,10 @@ finish_release() {
     failed)
       warn "status: publish failed; refs are already on origin"
       note "  retry: gh release create v$VERSION --title v$VERSION --notes-from-tag"
+      if [[ -n "$LAST_LOG" ]]; then
+        note "  log:   $LAST_LOG"
+        _show_log_tail "$LAST_LOG" 25
+      fi
       ;;
   esac
 

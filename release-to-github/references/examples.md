@@ -15,13 +15,13 @@ read_manifest_version() {
 
 bump_manifest_version() {
   if [[ "$(read_manifest_version)" != "$VERSION" ]]; then
-    npm version "$VERSION" --no-git-tag-version >/dev/null
+    run_logged "Bumping package.json" npm version "$VERSION" --no-git-tag-version
   fi
 }
 
-# Chain multiple commands with && (set -e is disabled inside `if ! fn; then`).
+# Wrap commands in run_logged and chain with && (set -e is disabled inside `if ! fn; then`).
 run_release_checks() {
-  npm test >"$CHECK_LOG" 2>&1
+  run_logged "Running npm test" npm test
 }
 
 stage_preflight() {
@@ -62,7 +62,8 @@ stage_preflight() {
 stage_gate() {
   stage "Checks & gate"
   CHECK_LOG="/tmp/release-check-v$VERSION.log"
-  say "Running npm test before modifying git (log: $CHECK_LOG)..."
+  : > "$CHECK_LOG"
+  say "Running pre-release checks before modifying git (log: $CHECK_LOG)"
   if ! run_release_checks; then
     DEPLOY_STATUS="checks_failed"
     finish_release
@@ -78,6 +79,8 @@ stage_gate() {
 stage_prepare() {
   stage "Prepare commit & tag"
   BASE_HEAD="$(git rev-parse HEAD)"
+  CHECK_LOG="/tmp/release-prepare-v$VERSION.log"
+  : > "$CHECK_LOG"
   bump_manifest_version || fail_prepare "Failed to bump package.json."
   has_changelog_version "$VERSION" || cut_changelog
 
@@ -115,7 +118,7 @@ Exception pattern where a verifier (`npm run release -- --check-only`) checks th
 1. **Workspace version + lockfile**: version lives in `[workspace.package].version` of `Cargo.toml`, edited portably with `awk` + `mktemp`, then verified and synced with `cargo metadata --format-version 1 --offline`.
 2. **Host toolchain & secret preflight**: checks `pre-commit` hook installation, `docker -c default info`, `makensis`, `cargo-xwin`, `rustup` Windows target, `.env`, `node_modules/.bin/vitest`, and `node scripts/release.mjs --check-secrets`.
 3. **Pre-commit `no-commit-to-branch` on `main` + post-bump verifier**: creates a temporary `git worktree` (symlinking `target/`), commits with one retry only when hooks reformatted files, runs `run_post_bump_checks` (`--check-only`) **inside the worktree before** creating the tag/release branch or fast-forwarding `main`. A failed `--check-only` leaves `main` untouched.
-4. **Logs outside the repo**: logs `--check-only` to `/tmp/greenhouse-check-v$VERSION.log` and `--verified-head` to `/tmp/greenhouse-release-v$VERSION.log`, surfacing `LOG_FILE` in `finish_release` on failure.
+4. **Live progress & logs outside the repo**: runs lockfile sync, `--check-only`, and `--verified-head` through `run_logged` (spinner, elapsed time, latest line on TTY; `--verbose` streams full output via `tee -a`), storing logs at `/tmp/greenhouse-prepare-v$VERSION.log`, `/tmp/greenhouse-check-v$VERSION.log`, and `/tmp/greenhouse-release-v$VERSION.log` so `finish_release` prints the failing log tail.
 5. **Opt-in release branch**: sets `USE_RELEASE_BRANCH=1` because this repo explicitly maintains `release/vX.Y.Z`.
 
 Key customized state and stages:
@@ -160,14 +163,11 @@ bump_manifest_version() {
     rm -f "$tmp"
   fi
   [[ "$(read_manifest_version)" == "$VERSION" ]] || return 1
-  cargo metadata --format-version 1 --offline >/dev/null 2>"/tmp/greenhouse-cargo-metadata-v$VERSION.err" || {
-    note "cargo metadata error log: /tmp/greenhouse-cargo-metadata-v$VERSION.err"
-    return 1
-  }
+  run_logged "Syncing Cargo.lock" cargo metadata --format-version 1 --offline
 }
 
 run_post_bump_checks() {
-  npm run release -- --check-only 2>&1 | tee "$CHECK_LOG"
+  run_logged "Running post-bump checks" npm run release -- --check-only
 }
 
 stage_preflight() {
@@ -224,10 +224,13 @@ stage_prepare() {
     cd "$WORKTREE" || fail_prepare "Could not enter worktree."
   fi
 
+  CHECK_LOG="/tmp/greenhouse-prepare-v$VERSION.log"
+  : > "$CHECK_LOG"
   bump_manifest_version || fail_prepare "Failed to bump Cargo.toml / Cargo.lock."
   has_changelog_version "$VERSION" || cut_changelog
 
   git add "${MANIFEST_FILES[@]}" || fail_prepare "Failed to stage release files."
+  step "Creating release commit..."
   if ! git commit -m "chore(release): v$VERSION"; then
     if [[ -n "$(git diff --name-only)" ]]; then
       git add "${MANIFEST_FILES[@]}" || fail_prepare "Failed to re-stage reformatted files."
@@ -239,6 +242,7 @@ stage_prepare() {
   RELEASE_COMMIT="$(git rev-parse --short HEAD)"
 
   CHECK_LOG="/tmp/greenhouse-check-v$VERSION.log"
+  : > "$CHECK_LOG"
   if ! run_post_bump_checks; then
     cd "$ROOT" || true
     DEPLOY_STATUS="post_checks_failed"
@@ -281,9 +285,11 @@ stage_prepare() {
 stage_deploy() {
   stage "Build & publish"
   LOG_FILE="/tmp/greenhouse-release-v$VERSION.log"
+  CHECK_LOG="$LOG_FILE"
+  : > "$LOG_FILE"
   local verified_head
   verified_head="$(git rev-parse HEAD)"
-  if npm run release -- --verified-head "$verified_head" 2>&1 | tee "$LOG_FILE"; then
+  if run_logged "Building & publishing v$VERSION" npm run release -- --verified-head "$verified_head"; then
     DEPLOY_STATUS="ok"
     RELEASE_URL="$(gh release view "v$VERSION" --json url --jq .url 2>/dev/null || true)"
   else

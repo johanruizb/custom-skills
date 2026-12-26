@@ -15,12 +15,12 @@ read_manifest_version() {
 
 bump_manifest_version() {
   if [[ "$(read_manifest_version)" != "$VERSION" ]]; then
-    npm version "$VERSION" --no-git-tag-version >/dev/null
+    run_logged "Bumping package.json" npm version "$VERSION" --no-git-tag-version
   fi
 }
 ```
 
-Stage `package.json`, `CHANGELOG.md`, and whichever lockfile exists (`package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, or `bun.lockb`). Note that `npm version` executes `preversion`/`version`/`postversion` scripts if defined and refreshes `package-lock.json`; for `pnpm` or `bun`, update `package.json` via `node -e` and run `pnpm install --lockfile-only` or `bun install --lockfile-only`.
+Stage `package.json`, `CHANGELOG.md`, and whichever lockfile exists (`package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, or `bun.lockb`). Note that `npm version` executes `preversion`/`version`/`postversion` scripts if defined and refreshes `package-lock.json`; for `pnpm` or `bun`, update `package.json` via `node -e` and run `run_logged "Refreshing lockfile" pnpm install --lockfile-only` or `run_logged "Refreshing lockfile" bun install --lockfile-only`.
 
 ### Rust / Cargo (`Cargo.toml` + `Cargo.lock`)
 
@@ -60,10 +60,7 @@ bump_manifest_version() {
     rm -f "$tmp"
   fi
   [[ "$(read_manifest_version)" == "$VERSION" ]] || return 1
-  cargo metadata --format-version 1 --offline >/dev/null 2>"/tmp/cargo-metadata-v$VERSION.err" || {
-    note "cargo metadata error log: /tmp/cargo-metadata-v$VERSION.err"
-    return 1
-  }
+  run_logged "Syncing Cargo.lock" cargo metadata --format-version 1 --offline
 }
 ```
 
@@ -77,7 +74,7 @@ read_manifest_version() {
 }
 ```
 
-Refresh `uv.lock` (`uv lock`) or `poetry.lock` (`poetry lock` on Poetry 2.0+; Poetry 1.x uses `poetry lock --no-update`) when tracked in git, and stage it alongside `pyproject.toml`.
+Refresh `uv.lock` (`run_logged "Refreshing uv.lock" uv lock`) or `poetry.lock` (`run_logged "Refreshing poetry.lock" poetry lock` on Poetry 2.0+; Poetry 1.x uses `poetry lock --no-update`) when tracked in git, and stage it alongside `pyproject.toml`.
 
 ## 2. Protected `main` / `no-commit-to-branch` hooks (Worktree pattern)
 
@@ -124,10 +121,13 @@ if (( ON_MAIN )); then
   cd "$WORKTREE" || fail_prepare "Could not enter temporary worktree."
 fi
 
+CHECK_LOG="/tmp/release-prepare-v$VERSION.log"
+: > "$CHECK_LOG"
 bump_manifest_version || fail_prepare "Failed to bump manifest version."
 has_changelog_version "$VERSION" || cut_changelog
 
 git add "${MANIFEST_FILES[@]}" || fail_prepare "Failed to stage release files."
+step "Creating release commit..."
 if ! git commit -m "chore(release): v$VERSION"; then
   if [[ -n "$(git diff --name-only)" ]]; then
     note "Hooks reformatted files; retrying commit once."
@@ -140,6 +140,7 @@ fi
 RELEASE_COMMIT="$(git rev-parse --short HEAD)"
 
 CHECK_LOG="/tmp/release-post-check-v$VERSION.log"
+: > "$CHECK_LOG"
 if ! run_post_bump_checks; then
   # $DEFAULT_BRANCH in $ROOT is untouched because fast-forward has not run yet.
   cd "$ROOT" || true
@@ -193,6 +194,7 @@ If `USE_RELEASE_BRANCH=1` and a confirmed stale local `$BRANCH` already exists w
 - **Default (`run_release_checks` in `stage_gate`)**: run tests, lint, typecheck, and builds that do not require the bumped manifest version **before** `stage_prepare`. Any failure leaves git completely untouched so re-running the same version works immediately.
 - **Post-bump exception (`run_post_bump_checks` in `stage_prepare`)**: use only when a verifier asserts that manifest version, changelog header, and `HEAD` commit match (for example `npm run release -- --check-only` paired with `--verified-head`). Running it before `git tag` and before `git merge --ff-only` (in worktree mode) keeps `$DEFAULT_BRANCH` and local tag/branch refs clean on failure.
 - Remember: Bash disables `set -e` inside functions invoked by `if ! fn; then`. Chain every command inside `run_release_checks` and `run_post_bump_checks` with `&&` (or explicit `|| return 1`).
+- **Live progress:** Wrap each test, lint, typecheck, compile, build, and lockfile command in `run_logged "Label" <cmd>` instead of silent `>/dev/null` or bare `>"$CHECK_LOG" 2>&1`. Truncate `: > "$CHECK_LOG"` at the start of each stage/phase so retries never surface stale output; `run_logged` displays a spinner, elapsed time, and latest log line on TTYs (15s heartbeats on non-TTY, full `tee -a` stream with `--verbose`), appends every command under a `==> Label` header in `$CHECK_LOG`, and records `LAST_LOG` on failure so `finish_release` prints the log tail. Keep `git commit` and `git push` foreground so hook output and passphrase prompts stay interactive.
 
 ## 4. Changelog, branch & tag-prefix variations
 
@@ -215,4 +217,4 @@ If `USE_RELEASE_BRANCH=1` and a confirmed stale local `$BRANCH` already exists w
   ```
 - **Tag-triggered GitHub Actions**: push the refs in `stage_push`, then omit `stage_deploy` or watch the triggered run (`gh run watch`).
 - **`workflow_dispatch` fallback**: `gh workflow run release.yml -f tag="v$VERSION"`.
-- **Package registries**: run `npm publish` / `cargo publish` / `uv publish` inside `stage_deploy`, keeping `finish_release`'s `failed` retry command aligned with what is already pushed.
+- **Package registries**: set `CHECK_LOG="/tmp/release-publish-v$VERSION.log"` and `: > "$CHECK_LOG"`, then run `run_logged "Publishing package" npm publish` (or `cargo publish` / `uv publish`) inside `stage_deploy`, keeping `finish_release`'s `failed` retry command aligned with what is already pushed.
