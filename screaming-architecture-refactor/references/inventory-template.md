@@ -32,6 +32,6 @@ One row per file, in this exact column order:
 ## Rules
 
 - Do not omit any file. If the inventory row count != `find <TARGET_PATH> -type f | wc -l`, the scan is incomplete.
-- Dotfiles (`.eslintrc`, `.storybook/config.js`, `.env.example`, `.gitkeep`) are included.
+- Dotfiles (`.eslintrc`, `.storybook/config.js`, `.env.example`, `.gitkeep`) are included. Secret-bearing files (per `SKILL.md` Step 1) appear by **path only** with role `config` and responsibility `secret-bearing file — unread, stays in place`, routed to `Stays-in-place` (`kind: stay`).
 - Generated files (build output, `.next/`, `dist/`, `__pycache__/`) are listed with role `other` and responsibility `generated — do not move`, and routed to **Stays-in-place** (`kind: stay`).
 - Ambiguous files must be resolved (read more content, trace imports) before Step 5. A file may not enter the move map with `ambiguous? = yes`.

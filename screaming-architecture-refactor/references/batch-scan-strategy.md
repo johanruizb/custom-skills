@@ -7,21 +7,38 @@ Used by Step 2 of the screaming-architecture-refactor skill. When `TARGET_PATH` 
 Use the code-runner capability to run a short script that reads the first ~60 lines + imports/exports of every file in one batch. Store results in a JSON file.
 
 ```python
-import json, os, re, tempfile
+import fnmatch, json, os, re, tempfile
 
 ROOT = "/path/to/project"
 TARGET = "<TARGET_PATH>"  # relative to ROOT
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".next", "target"}
 TEXT_EXTS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".go", ".json", ".yaml", ".yml", ".md", ".css", ".html", ".sql"}
+SECRET_TEMPLATES = {".env.example", ".env.sample", ".env.template", ".env.dist"}
+SECRET_PATTERNS = (
+    ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx",
+    "id_rsa*", "id_ed25519*", "id_ecdsa*",
+    "*credentials*.json", "*service-account*.json", "*service_account*.json",
+)
+
+def is_secret_file(name):
+    lower = name.lower()
+    if lower in SECRET_TEMPLATES:
+        return False
+    return any(fnmatch.fnmatch(lower, pat) for pat in SECRET_PATTERNS)
+
 results = []
 
 for root, dirs, files in os.walk(os.path.join(ROOT, TARGET)):
     dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
     for f in files:
-        if os.path.splitext(f)[1].lower() not in TEXT_EXTS:
-            continue
         path = os.path.join(root, f)
         rel = os.path.relpath(path, ROOT)
+        if is_secret_file(f):
+            # Record secret-bearing files by path only (SKILL.md Step 1); never open them.
+            results.append({"file": rel, "head": "", "imports": [], "exports": [], "size": 0, "skipped_secret": True})
+            continue
+        if os.path.splitext(f)[1].lower() not in TEXT_EXTS:
+            continue
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         lines = text.split("\n")

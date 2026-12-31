@@ -4,7 +4,7 @@ description: "Reorganize a project subpath into Screaming Architecture capabilit
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "1.1.0"
+  version: "1.2.0"
   platforms: [linux, macos, windows]
   hermes:
     tags: [architecture, refactoring, screaming-architecture, feature-folders, restructuring, imports, migration]
@@ -57,7 +57,7 @@ Every `analyze` run writes a plan to `<ARTIFACT_DIR>/<sanitized-target-path>.md`
 The artifact contains, in this exact order:
 
 1. **Analysis summary** — one paragraph per identified capability/domain.
-2. **Source inventory** — every file under `TARGET_PATH` (including hidden), with its real responsibility, language, and current location. Use the template in `references/inventory-template.md`.
+2. **Source inventory** — every file under `TARGET_PATH` (including hidden; secret-bearing files by path only per Step 1), with its real responsibility, language, and current location. Use the template in `references/inventory-template.md`.
 3. **Target tree** — the proposed directory structure.
 4. **Move map** — every `source → destination` pair, plus the import-rewrite rule for each. Use the schema in `references/move-map-schema.md`.
 5. **Stays-in-place list** — files that cannot be moved and why (framework constraints, build config that must sit at a fixed location, etc.).
@@ -83,11 +83,13 @@ If a listing tool caps its output, paginate until the listing is exhausted; the 
 
 Then enumerate directories with a glob/find capability, e.g. `find <TARGET_PATH> -type d`. Include hidden directories (`.git` is excluded automatically if it is the project's git dir; other hidden dirs like `.storybook`, `.vscode`, `__mocks__`, `__snapshots__` are in scope).
 
+**Secret-bearing files boundary (path-only):** Classify `.env`, `.env.*` (excluding secret-free templates `.env.example`, `.env.sample`, `.env.template`, `.env.dist`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `*credentials*.json`, and `*service[-_]account*.json` by path only. Keep them in the inventory count and route them to `stays-in-place` (`role: config`, `kind: stay`), leaving their contents unread and unmoved.
+
 Completion criterion: the file count you collected equals the count reported by `find <TARGET_PATH> -type f | wc -l`. If they differ, rescan the gap before continuing.
 
 #### Step 2 — Classify by real responsibility
 
-For every file, determine what it actually does — not what its name suggests. Read enough of each file to identify:
+For every file, determine what it actually does — not what its name suggests. Skip reading **secret-bearing files** (classified by path as `stay` per Step 1), and replace any incidental secret literal seen in regular source files with `<REDACTED>` in artifacts and reports. For all other files, read enough to identify:
 
 - The capability/domain it serves (auth, billing, reports, `shared`, `meta` for collocated docs, etc.).
 - Its role within that capability (full enum in `references/inventory-template.md`).
@@ -172,10 +174,14 @@ Completion criterion: `find <TARGET_PATH> -type f` returns only the files listed
 For every file outside `TARGET_PATH` that imported from it, apply the same import rewrites. This is the step most likely to be skipped — guard against it explicitly:
 
 ```
-grep -rn "<old-path-segment>" <PROJECT_ROOT>
+grep -rn \
+  --exclude='.env' --exclude='.env.*' --exclude='*.pem' --exclude='*.key' \
+  --exclude='*.p12' --exclude='*.pfx' --exclude='id_rsa*' --exclude='id_ed25519*' \
+  --exclude='id_ecdsa*' --exclude='*credentials*.json' --exclude='*service*account*.json' \
+  "<old-path-segment>" <PROJECT_ROOT>
 ```
 
-Run this for every old path segment that changed (old folder names, old barrel paths). Each hit is either a real reference to update or a false positive (string literal, comment, unrelated match) — classify and update only the real ones.
+Run this for every old path segment that changed (old folder names, old barrel paths), keeping Step 1's secret-bearing files excluded from content output and redacting any incidental credential literal as `<REDACTED>`. Each hit is either a real reference to update or a false positive (string literal, comment, unrelated match) — classify and update only the real ones.
 
 Also update: documentation that references the old structure (README, ARCHITECTURE.md, storybook stories, JSDoc `@module` tags), test fixtures that hardcode paths, and CI config that references the old layout.
 
