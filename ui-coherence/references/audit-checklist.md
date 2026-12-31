@@ -63,4 +63,4 @@ Check every interactive element for hover, focus, disabled, loading, empty, erro
 
 ## Evidence standard
 
-A finding names the screen or component, the observed value, the rule it violates (with its path in the design source), the class, and the severity. "Inconsistent" alone is not a finding; it cannot be fixed or verified.
+A finding names the screen or component, the observed value, the rule it violates (rule ID and path in the design source), the class, and the severity. "Inconsistent" alone is not a finding; it cannot be fixed or verified.

@@ -11,9 +11,9 @@ Inventory: `<commit>` · `<YYYY-MM-DD>`
 
 ## Closed
 
-| ID | Scope | Result | Evidence |
-|---|---|---|---|
-|  |  |  |  |
+| ID | Scope | Class | Severity | Status | Evidence / Reason |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
 
 ## Decisions
 

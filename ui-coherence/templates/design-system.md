@@ -8,34 +8,42 @@ Source of truth for every screen. Update it when a global rule changes; record, 
 
 ## Color roles
 
-| Role | Value | Use |
-|---|---|---|
-| background |  |  |
-| surface |  |  |
-| border |  |  |
-| text |  |  |
-| muted |  |  |
-| accent |  |  |
-| success |  |  |
-| warning |  |  |
-| destructive |  |  |
+| ID | Role | Value | Use |
+|---|---|---|---|
+| C-1 | background |  |  |
+| C-2 | surface |  |  |
+| C-3 | border |  |  |
+| C-4 | text |  |  |
+| C-5 | muted |  |  |
+| C-6 | accent |  |  |
+| C-7 | success |  |  |
+| C-8 | warning |  |  |
+| C-9 | destructive |  |  |
 
 ## Type scale
 
-| Role | Size | Weight | Line height | Use |
-|---|---|---|---|---|
-| display |  |  |  |  |
-| headline |  |  |  |  |
-| title |  |  |  |  |
-| body |  |  |  |  |
-| label |  |  |  |  |
-| mono |  |  |  |  |
+| ID | Role | Size | Weight | Line height | Use |
+|---|---|---|---|---|---|
+| T-1 | display |  |  |  |  |
+| T-2 | headline |  |  |  |  |
+| T-3 | title |  |  |  |  |
+| T-4 | body |  |  |  |  |
+| T-5 | label |  |  |  |  |
+| T-6 | mono |  |  |  |  |
 
 ## Spacing scale
 
-| Token | Value |
-|---|---|
-|  |  |
+| ID | Token | Value |
+|---|---|---|
+| S-1 |  |  |
+
+## Borders, radii, elevation
+
+| ID | Role | Value | Use |
+|---|---|---|---|
+| B-1 | radius-inline |  |  |
+| B-2 | border-default |  |  |
+| B-3 | elevation-overlay |  |  |
 
 ## Density
 
@@ -53,7 +61,7 @@ Source of truth for every screen. Update it when a global rule changes; record, 
 
 ## Interaction states
 
-<One definition each for hover, focus, disabled, loading, empty, error, success.>
+<One definition each for hover, focus, active, selected, disabled, loading, empty, error, success.>
 
 ## Justified deviations
 

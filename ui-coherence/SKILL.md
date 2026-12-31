@@ -1,6 +1,6 @@
 ---
 name: ui-coherence
-description: "Use when the app's screens must read as one product: auditing visual consistency across every screen, unifying duplicated components or tokens, improving one screen without breaking the rest, or resuming the persisted improvement cycle in `.ui/`. Triggers: 'unifica la interfaz', 'audita la coherencia visual', 'que todas las pantallas se vean del mismo sistema', 'sigue el ciclo de diseño', 'revisa todas las pantallas'."
+description: "Audit and enforce visual consistency across an app's screens, unify duplicated components/tokens, or resume `.ui/`. Triggers: 'unifica la interfaz', 'audita la coherencia visual', 'que todas las pantallas se vean del mismo sistema', 'sigue el ciclo de diseño', 'revisa todas las pantallas'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
