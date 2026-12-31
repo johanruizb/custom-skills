@@ -1,9 +1,6 @@
 ---
 name: anglicize-repo
-description: |
-  Translate a repository fully to English. Use when the user asks to anglicize a
-  repo, translate it to English, or unify files that mix another language with
-  English. Covers prose, comments, identifiers, and file names.
+description: "Translate a repository fully to English (prose, comments, identifiers, file names). Use when asked to anglicize a repo or unify mixed-language files into English."
 license: MIT
 allowed-tools: Read, Glob, Grep, Edit, Write, Bash(git:*), Bash(rg:*)
 metadata:
@@ -16,7 +13,7 @@ Unify a repository into English in one ordered pass: glossary first, prose secon
 
 ## Scope
 
-Default to the full job: prose, comments, identifiers, file and directory names. If the user asks only for docs or prose, stop after the prose pass and say the identifier pass remains. Git history stays as it is; old commit messages are never rewritten.
+Default to the full job: prose, comments, identifiers, file and directory names. If the user asks only for docs or prose, stop after the prose pass and say the identifier pass remains. Git history stays untouched.
 
 ## Steps
 
