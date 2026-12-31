@@ -65,7 +65,7 @@ The human `codegraph status` prints `Index is up to date` when `pendingChanges` 
 
 **Stale index.** `pendingChanges` is non-zero, or a banner appears. The source may be current; the structure is not. CLI: `codegraph sync <project>`. MCP: wait for auto-sync; if the banner says disabled or recovering, sync or read files.
 
-**Locked index.** Indexing reports a lock. `codegraph unlock <path>` removes a stale lock. Use it only after a failed index or sync; do not delete `.codegraph/` by hand.
+**Locked index.** Indexing reports a lock. Only on explicit user request after a failed index or sync, run `codegraph unlock <path>` to remove the stale lock; leave `.codegraph/` intact.
 
 **Daemon.** `codegraph daemon` is interactive (pick one and press enter). Do not run it in a non-interactive shell. Inspect with `pgrep -af codegraph` or use `status`.
 
@@ -81,4 +81,4 @@ The human `codegraph status` prints `Index is up to date` when `pendingChanges` 
 
 ## Cost
 
-CodeGraph reduces discovery calls but returns dense payloads that stay in the context window. Prefer the narrowest query: `node`, `query`, `callers`, `callees`, or `impact` for one symbol instead of exploring a subsystem. In a long session with a small window, budget for the residual context.
+CodeGraph reduces discovery calls but returns dense payloads that stay in the context window. Prefer the narrowest query: `node`, `query`, `callers`, `callees`, or `impact` for one symbol instead of exploring a subsystem.

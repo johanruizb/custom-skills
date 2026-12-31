@@ -1,6 +1,6 @@
 ---
 name: codegraph
-description: "Use CodeGraph correctly in a project that has a `.codegraph/` index, or when the user mentions CodeGraph / code graph / grafo de código. Routes structural questions (understand, locate, trace, survey, pre-edit impact) to `codegraph_explore` over MCP when available, or `codegraph explore` on the CLI, before grep/glob/read; treats the returned source as already read; enforces freshness, per-project indexes, and the rule that indexing is the user's decision. Triggers: 'usa codegraph', 'consulta el grafo', 'cómo funciona codegraph', 'code graph', 'why didn't you use codegraph'."
+description: "Use CodeGraph when a project has `.codegraph/` or the user mentions it: route structural questions (understand, locate, trace, impact) to `codegraph_explore` (MCP) or `codegraph explore` (CLI) before grep/read. Triggers: 'usa codegraph', 'consulta el grafo', 'cómo funciona codegraph', 'code graph', 'why didn't you use codegraph'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -54,15 +54,15 @@ Before the first grep/glob/read of indexed code, call `codegraph_explore` (MCP) 
 | Need | MCP (default surface) | CLI |
 |---|---|---|
 | Understand, locate, survey, or trace a flow | `codegraph_explore` | `codegraph explore "..."` |
-| Exact symbol search or name filter | explore with the names | `codegraph query <term> --kind function --limit 10` |
-| One symbol or file, with dependents | explore naming it | `codegraph node <symbol>` or `codegraph node --file <path>` |
-| Direct callers or callees | explore's blast radius | `codegraph callers <symbol>` / `callees <symbol>` |
-| Impact radius before a change | explore's blast radius | `codegraph impact <symbol> --depth 2` |
+| Exact symbol search or name filter | `codegraph_search` if enabled, else explore with names | `codegraph query <term> --kind function --limit 10` |
+| One symbol or file, with dependents | `codegraph_node` if enabled, else explore naming it | `codegraph node <symbol>` or `codegraph node --file <path>` |
+| Direct callers or callees | `codegraph_callers`/`callees` if enabled, else explore's blast radius | `codegraph callers <symbol>` / `callees <symbol>` |
+| Impact radius before a change | `codegraph_impact` if enabled, else explore's blast radius | `codegraph impact <symbol> --depth 2` |
 | Affected tests | not exposed | `codegraph affected <files> --quiet` |
 | Indexed project layout | `codegraph_files` if enabled | `codegraph files` |
 | Health and freshness | `codegraph_status` if enabled | `codegraph status -j` |
 
-The MCP default surface exposes only `codegraph_explore`; the other tools are defined but unlisted. Use the CLI for those, or enable them with `CODEGRAPH_MCP_TOOLS` when the host supports it.
+Load `references/tool-reference.md` for CLI flags, MCP input schema (`maxFiles`, `projectPath`, `CODEGRAPH_MCP_TOOLS`), `codegraph status -j` fields, failure modes (`unlock`, interactive `daemon`), and exact freshness banners.
 
 When delegating exploration to a subagent, put the indexed project path and "use CodeGraph first; treat returned source as read" in the prompt. Subagents see the project instructions file, not the MCP server's initialize guidance.
 
@@ -84,7 +84,7 @@ When delegating exploration to a subagent, put the indexed project path and "use
 
 - Treat every source block returned by `codegraph_explore` or `explore` as already read. Do not re-open or grep those files to verify the graph.
 - The source block is re-read from disk and is current. The structure (flow, blast radius, symbol list) comes from the index and can lag writes.
-- Read the response banner. A file flagged as edited since the last sync is pending: Read that specific file. A banner saying auto-sync is disabled or recovering means the whole index may be stale: Read directly until catch-up completes. A file flagged as changed on disk either shows its full current source (trust it as a Read) or omits it (Read that file); line numbers referencing it elsewhere may shift until the next sync. Exact text and status fields: `references/tool-reference.md`.
+- Read the response banner (exact text and status fields: `references/tool-reference.md`). A file flagged as edited since the last sync is pending: Read that specific file. A banner saying auto-sync is disabled or recovering means the whole index may be stale: Read directly until catch-up completes. A file flagged as changed on disk either shows its full current source (trust it as a Read) or omits it (Read that file); line numbers referencing it elsewhere may shift until the next sync.
 - MCP mode: the server watches and auto-syncs (about one second). After an edit, wait for the sync or follow the banner; do not run `sync` just because you edited.
 - CLI-only mode has no watcher unless a CodeGraph daemon or MCP server is running for that project. After editing, run `codegraph sync <project>` before relying on structure. The source block may already be current; the structure is not.
 - New, renamed, and deleted files are invisible to the graph until sync. Sync before querying them, or read them directly.
