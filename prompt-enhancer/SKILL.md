@@ -1,6 +1,7 @@
 ---
 name: prompt-enhancer
-description: "Rewrite vague, rough, or unclear prompts into ready-to-copy prompts while preserving intent and technical terms. Triggers: 'improve/rewrite/polish this prompt', 'mejora/reescribe/pule este prompt'."
+description: "Rewrite vague or rough prompts into ready-to-copy prompts, preserving intent and technical terms."
+disable-model-invocation: true
 license: MIT
 metadata:
   author: johanruizb, OpenCode
