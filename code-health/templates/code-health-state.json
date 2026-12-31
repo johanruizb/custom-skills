@@ -101,7 +101,7 @@
     },
     "findings": {
       "type": "array",
-      "description": "All findings from the audit",
+      "description": "All findings from the audit (evidence, reproduction, and recommendation must be secret-redacted)",
       "items": {
         "type": "object",
         "required": ["id", "title", "category", "severity", "priority", "confidence", "status", "module", "file", "lines", "description", "evidence", "reasoning", "impact", "recommendation", "fix_risk", "tests_needed", "dependencies", "source", "detected_by"]
@@ -119,7 +119,7 @@
         "properties": {
           "finding_id": {"type": "string"},
           "files_modified": {"type": "array", "items": {"type": "string"}},
-          "diff": {"type": "string"},
+          "diff": {"type": "string", "description": "Secret-redacted diff summary"},
           "applied_at": {"type": "string", "format": "date-time"},
           "tests_added": {"type": "array", "items": {"type": "string"}}
         }

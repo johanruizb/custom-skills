@@ -42,10 +42,10 @@ Load this pack only when Phase 2 detects a React SPA. Apply alongside the univer
 - [ ] **JWT tokens persisted in `localStorage`**: check `redux-persist` or custom storage sync reading auth tokens from `localStorage` (including cross-tab `storage` event listeners); any XSS exposes long-lived refresh tokens. Prefer httpOnly cookies for refresh tokens and in-memory access tokens.
 - [ ] **WebSocket auth token in message payload or URL query string**: avoid sending tokens in WS payloads or `?token=` query params (logged by proxies/CDNs/analytics). Prefer httpOnly session cookies on `wss://` or `Sec-WebSocket-Protocol` headers where supported.
 - [ ] **Third-party API keys in client-side code**: confirm unavoidable browser keys (e.g., map SDKs) are HTTP-referrer restricted and sensitive operations run behind a backend proxy.
-- [ ] **Sensitive data in URL parameters**: search for `?token=`, `?key=`, `?secret=`, `?api_key=` in client code.
+- [ ] **Sensitive data in URL parameters**: search for `?token=`, `?key=`, `?secret=`, `?api_key=` in client code (record parameter names and file:line, replacing any literal value with `<REDACTED>`).
 - [ ] **`console.error` exposing internal details in production**: check whether the production build drops/strips verbose console output or avoids logging stack traces/tokens.
 - [ ] **`eval()` or `new Function()` with user input**: search for `eval(`, `new Function(`, `setTimeout(string)`, `setInterval(string)`.
 - [ ] **`postMessage` without origin validation**: check `window.addEventListener("message", ...)` handlers verify `event.origin`.
-- [ ] **Client-exposed env vars containing secrets**: verify public-prefixed env vars (e.g., `VITE_*`, `NEXT_PUBLIC_*`) contain no secrets.
+- [ ] **Client-exposed env vars containing secrets**: verify public-prefixed env vars (e.g., `VITE_*`, `NEXT_PUBLIC_*`) contain no secrets (key names only; redact any value).
 - [ ] **Missing CSP headers**: check whether the serving layer emits `Content-Security-Policy`.
 - [ ] **`<a href={userInput}>` without validation**: reject `javascript:` URLs by validating/sanitizing dynamic `href` values.

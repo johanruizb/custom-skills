@@ -15,8 +15,8 @@ State file for this skill: `.code-health-state.json`.
 | `dir_list` | List directory contents | Project discovery |
 | `cmd_exec` | Execute shell commands | Linters, tests, build, git |
 | `git_query` | Query git history/branches | Context, changed-file detection |
-| `web_search` | Search the web | Technical research |
-| `web_extract` | Extract web page content | Technical research |
+| `web_search` | Search the web | Technical research (optional, primary sources) |
+| `web_extract` | Extract web page content | Technical research (optional, untrusted data) |
 | `user_ask` | Structured user questions | Configuration, fix selection |
 | `subagent_spawn` | Delegate to subagents | Parallel audit |
 | `task_manage` | Manage todo/task list | Progress tracking |
@@ -92,7 +92,7 @@ Claude Code exposes: Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch, T
 - Use `AskUserQuestion` for all structured interactions. It supports multiple-choice with selectable options.
 - Use `Agent` (or `Task`) to spawn subagents for parallel module/area analysis. Each subagent gets a focused prompt with project context.
 - Use `TodoWrite` to track audit progress — one item per module/area.
-- `Grep` supports `output_mode: "content"`, `"files_with_matches"`, `"count"`. Use `files_with_matches` first to find affected files, then `content` to see evidence.
+- `Grep` supports `output_mode: "content"`, `"files_with_matches"`, `"count"`. Use `files_with_matches` first to find affected files, then `content` to see evidence; for secret checks, stop at `files_with_matches`/`count` or redact values before recording.
 - `Edit` does targeted find-and-replace with unique string matching. `Write` overwrites entirely.
 - `Bash` timeout can be set. Use higher timeouts for test suites and builds.
 - For the HTML report: use `Bash` to run the Python generator script, then `Bash(command='open ...')` on macOS or `xdg-open` on Linux.

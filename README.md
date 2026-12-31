@@ -61,7 +61,7 @@ Deep audit and cleanup of an entire codebase: performance, bugs, security, dupli
 npx skills add johanruizb/custom-skills --skill code-health --global
 ```
 
-**Usage:** Ask the agent to audit, review, or find bugs, security issues, or performance bottlenecks in a codebase, or to simplify and deduplicate code. The skill maps modules, researches version-specific risks, and produces a structured report before prompting for which fixes to apply. Setup and fix selection use a fixed question catalog, so the same decision offers the same options on every run.
+**Usage:** Ask the agent to audit, review, or find bugs, security issues, or performance bottlenecks in a codebase, or to simplify and deduplicate code. The skill maps modules, builds a local-first version risk profile (with optional primary-source lookups treated as untrusted data), redacts secrets from findings and reports, and produces a structured report before prompting for which fixes to apply. Setup and fix selection use a fixed question catalog, so the same decision offers the same options on every run.
 
 ### codegraph
 

@@ -215,8 +215,10 @@ Trace the main user-triggered async actions end-to-end (`UI -> IPC/API -> queue/
 - [ ] Deserialization of untrusted data
 
 ### Secrets & Sensitive Data
+Scan with redacted secret scanners (e.g., `gitleaks --redact`, `detect-secrets`), files-only/count searches, or key-name inspection; check `.gitignore` and tracked paths without reading literal secret values. Record only key/variable name, secret type, and file:line with `<REDACTED>` in place of any value.
+
 - [ ] Hardcoded secrets (API keys, passwords, tokens) in source code
-- [ ] Secrets in config files committed to repo (check .env, config.yml, etc.)
+- [ ] Secrets in config files committed to repo (check tracked paths and `.gitignore` for `.env*`, `config.yml`, etc., without reading values)
 - [ ] Secrets in client-side code (exposed to browser)
 - [ ] Missing .gitignore for sensitive files
 - [ ] Secrets logged in error messages or debug output
@@ -382,5 +384,5 @@ Consistency rules:
 ## How to Use
 
 1. Per module: run the checklists for each selected area during Phase 5, plus matching stack packs from `references/stacks/` when detected in Phase 2.
-2. Every item produces a finding in the `finding-schema.md` format: file:line evidence, code snippet, confidence label.
+2. Every item produces a finding in the `finding-schema.md` format: file:line evidence, redacted code snippet, confidence label.
 3. Cross-module pass after per-module analysis: run duplication, dead code, inconsistent patterns, Web/UI interactive states (when UI exists), and Contract & End-to-End Flow tracing across process/module boundaries.

@@ -1,6 +1,6 @@
 # Finding Schema
 
-Structured format for every finding (audit or simplification). Every finding MUST contain all required fields. Category values and worked examples for both families live in this file.
+Structured format for every finding (audit or simplification). Every finding MUST contain all required fields. Category values and worked examples for both families live in this file. For secret or credential findings, record the variable/key name, file, line range, and secret type with `<REDACTED>` in place of any literal value in `evidence`, `reproduction`, and `recommendation`.
 
 ## JSON Schema
 
@@ -63,7 +63,7 @@ Structured format for every finding (audit or simplification). Every finding MUS
     },
     "evidence": {
       "type": "string",
-      "description": "Exact code snippet showing the problem"
+      "description": "Minimal code snippet showing the problem, with credential or secret values replaced by <REDACTED>"
     },
     "reasoning": {
       "type": "string",

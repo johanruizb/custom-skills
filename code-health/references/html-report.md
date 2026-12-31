@@ -8,7 +8,7 @@ The optional HTML report is a self-contained, navigable document with filtering 
 - **Works offline**: no server calls or external services required. CDNs (Tailwind, optional syntax highlighting) enhance the report when reachable and are not needed to render it.
 - **Navigable**: internal anchor links to each finding.
 - **Filterable**: client-side filters by category (all 8 finding categories), severity, confidence, module, status, and text search.
-- **Evidence display**: escaped code snippets in a dark monospace block.
+- **Evidence display**: escaped, secret-redacted code snippets in a dark monospace block.
 - **Print-friendly**: reasonable print layout.
 
 ## Structure
@@ -39,7 +39,7 @@ The optional HTML report is a self-contained, navigable document with filtering 
 │ │ Module | File:Lines                  │  │
 │ │ Description                          │  │
 │ │ ┌─ Evidence (code block) ──────────┐ │  │
-│ │ │ <highlighted code snippet>       │ │  │
+│ │ │ <redacted code snippet>          │ │  │
 │ │ └──────────────────────────────────┘ │  │
 │ │ Impact                               │  │
 │ │ Recommendation                        │  │

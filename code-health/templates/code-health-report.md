@@ -30,7 +30,7 @@ Use this template to deliver the Phase 7 report for an audit or cleanup run. Fil
 
 ### Findings
 
-Grouped by category, in priority order. Each finding carries the full `references/finding-schema.md` format: file:line evidence, code snippet, reasoning, impact, recommendation, fix risk, tests needed, dependencies. For simplification work include the complexity hotspots (modules with the most findings, deepest call chains, most duplication).
+Grouped by category, in priority order. Each finding carries the full `references/finding-schema.md` format: file:line evidence (redacted code snippet), reasoning, impact, recommendation, fix risk, tests needed, dependencies. For simplification work include the complexity hotspots (modules with the most findings, deepest call chains, most duplication).
 
 ### Tools
 

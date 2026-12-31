@@ -41,7 +41,7 @@ Load this pack only when Phase 2 detects Django or Django REST Framework. Apply 
 - [ ] **JWT access token not checked against blacklist for WebSocket**: SimpleJWT's `AccessToken()` validates signature/expiry but not blacklist. Check if WS auth path verifies token against blacklist or checks user active status.
 - [ ] **Superuser bypass of tenant/module gating without audit logging**: check if `is_superuser` skips subscription/module checks and resolves tenant from client-controlled Origin header. Cross-tenant superuser access should be audited.
 - [ ] **CORS regex allowing any subdomain**: check `CORS_ALLOWED_ORIGIN_REGEXES` for patterns like `r'^https://[\\w-]+\\.example\\.com$'` that trust any subdomain without validation against a database.
-- [ ] **Stale settings files in repo**: check for `settings.py.old`, `settings_local.py`, or other backup config files that may contain outdated or insecure configuration.
+- [ ] **Stale settings files in repo**: check tracked paths for `settings.py.old`, `settings_local.py`, or other backup config files (key names and presence only; redact any secret values).
 - [ ] **`AllowAny` public endpoints returning full model serializers**: check every `permission_classes = [AllowAny]` view for what data it returns. Public endpoints should return minimal public fields only.
 - [ ] **Logout endpoint auth behavior (verify, do not auto-flag)**: confirm logout tolerates an expired access token when clearing cookies/sessions (often an intentional `AllowAny` pattern).
 - [ ] **`AllowAny` subdomain/tenant existence check**: check if a public endpoint reveals whether a subdomain exists (enumeration risk). Low severity but worth noting.
