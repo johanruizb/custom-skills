@@ -4,7 +4,7 @@ description: "Install, update, or run a project's bash release wizard (`scripts/
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "2.2.0"
+  version: "2.2.1"
   platforms: [linux, macos, windows]
   hermes:
     tags: [release, github, wizard, bash, changelog, semver, automation]
@@ -48,7 +48,7 @@ Inspect the repository before asking questions:
 2. **Version sources & lockfiles:** `package.json` (`package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`), `Cargo.toml` (`[workspace.package]` vs `[package]`, `Cargo.lock`), `pyproject.toml` (`uv.lock`, `poetry.lock`), `*.csproj`, `VERSION`, and `git tag --sort=-v:refname` (empty means initial-release support).
 3. **Changelog format:** `CHANGELOG.md` (`## [Unreleased]`, reference links at EOF, prose language matching the repo) or automated changelog tooling.
 4. **Git & hook rules:** Canonical default branch (`origin/HEAD`, `main`/`master`, or custom `EXPECTED_BRANCH`), whether the repo keeps `release/*` branches (opt-in; default is none), tag prefix (`v` vs bare SemVer), and `.pre-commit-config.yaml` / `.husky/` / `.githooks/` (specifically `no-commit-to-branch`).
-5. **Checks & publish targets:** `.github/workflows/*.yml`, `publishConfig`, `.env*`, required CLIs (`gh`, `docker`, `npm`, `cargo`, signing tools), and whether test/build checks run on pre-bump `HEAD` (default) or require the bumped commit (`run_post_bump_checks`).
+5. **Checks & publish targets:** `.github/workflows/*.yml`, `publishConfig`, `.env*` (presence and key names only), required CLIs (`gh`, `docker`, `npm`, `cargo`, signing tools), and whether test/build checks run on pre-bump `HEAD` (default) or require the bumped commit (`run_post_bump_checks`).
 
 Ask the user once only for conventions unsettled by files or `git` output: `release/vX.Y.Z` branch policy (default: none), publish targets, script path (`scripts/release-wizard.sh`), and prompt language.
 
