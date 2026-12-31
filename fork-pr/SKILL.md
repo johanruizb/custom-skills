@@ -1,6 +1,6 @@
 ---
 name: fork-pr
-description: "Sync a fork's branch upstream: push it to origin, then open a PR in the original repo and keep its title, body, and CI badges refreshed on every run. Use when the repo is a fork and the user asks to sync a branch upstream, open a PR from the fork, or refresh an existing fork PR. Triggers: 'sync my fork to upstream', 'fork PR', 'sincronizar el fork con upstream', 'abrir PR desde el fork', 'actualizar el PR de mi fork'."
+description: "Sync a fork branch upstream: push to origin, open a PR in the parent repo, or refresh an existing fork PR's title, body, and CI badges. Triggers: 'sync my fork to upstream', 'fork PR', 'sincronizar el fork con upstream', 'abrir PR desde el fork', 'actualizar el PR de mi fork'."
 license: MIT
 allowed-tools: Bash(git:*), Bash(gh:*), Read, Write, Glob, Grep
 metadata:
@@ -23,9 +23,7 @@ bodied, badged.
 
 Two properties make repeated runs cheap:
 
-- **Idempotent refresh** — the PR text is regenerated from the current branch state
-  every run: same branch, same title, same body. The run opens the PR or refreshes
-  the existing one; it never stacks a second.
+- **Idempotent refresh** — regenerate the PR text from current branch state on every run, updating the existing PR in place.
 - **Single source of PR text** — the title comes from the commit range, the body
   from the template in §Phase 4, the badges from `.github/workflows/`. No other
   place maintains the text, so a run that changes the branch text has only one edit.
