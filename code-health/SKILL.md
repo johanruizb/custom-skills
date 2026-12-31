@@ -4,7 +4,7 @@ description: "Deep audit and cleanup of an entire codebase (not just diffs): bug
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "2.6.0"
+  version: "2.6.1"
   hermes:
     tags: [audit, cleanup, performance, bugs, security, deduplication, dead-code, complexity, harness-agnostic]
 ---

@@ -144,7 +144,7 @@ def find_duplicates(root: Path, min_lines: int, exclude_patterns: set) -> list:
             normalized = normalize_block(block_text)
             if len(normalized.strip()) < 20:  # Skip trivially short blocks
                 continue
-            block_hash = hashlib.md5(normalized.encode()).hexdigest()
+            block_hash = hashlib.sha256(normalized.encode()).hexdigest()
             block_map[block_hash].append({
                 'file': str(fpath.relative_to(root)),
                 'line': start_line,

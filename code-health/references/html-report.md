@@ -4,8 +4,8 @@ The optional HTML report is a self-contained, navigable document with filtering 
 
 ## Requirements
 
-- **Self-contained**: all CSS/JS inline, with CDN assets as progressive enhancement. The generator inlines a minimal fallback stylesheet, so no local file dependencies are required.
-- **Works offline**: no server calls or external services required. CDNs (Tailwind, optional syntax highlighting) enhance the report when reachable and are not needed to render it.
+- **Self-contained**: all CSS/JS inline with no external CDN scripts or local file dependencies.
+- **Works offline**: zero server calls, CDNs, or external services required.
 - **Navigable**: internal anchor links to each finding.
 - **Filterable**: client-side filters by category (all 8 finding categories), severity, confidence, module, status, and text search.
 - **Evidence display**: escaped, secret-redacted code snippets in a dark monospace block.
@@ -60,9 +60,8 @@ The optional HTML report is a self-contained, navigable document with filtering 
 
 ## Styling
 
-- Tailwind CSS via CDN (`<script src="https://cdn.tailwindcss.com"></script>`) is progressive enhancement; an inline fallback stylesheet keeps the report readable offline.
-- Badges: colored pills for severity (red=critical, orange=high, yellow=medium, blue=low, gray=info) and confidence (green=confirmed, yellow=probable, gray=hypothesis). Colors are inline hex, so they render without the CDN.
-- Responsive: works on mobile, tablet, and desktop.
+- Pure inline CSS stylesheet (zero external CDN requests); responsive across mobile, tablet, and desktop.
+- Badges: colored pills for severity (red=critical, orange=high, yellow=medium, blue=low, gray=info) and confidence (green=confirmed, yellow=probable, gray=hypothesis). Colors are inline hex.
 
 ## Generation
 
