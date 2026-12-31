@@ -91,7 +91,7 @@ Active only when `config.json` sets `"changelogMode": "unreleased"` and names
 changelog (maintained by release wizards, `.cz.toml`, `release-please`, or `git-cliff`).
 
 - **Which commits earn an entry:** user-facing commits (`feat`, `fix`, `perf`, `revert`,
-  security, removals). Internal commits (`chore`, `docs`, `test`, `ci`, `build`,
+  security, removals). Internal commits (`chore`, `docs`, `test`, `ci`, `build`, `style`,
   internal `refactor`) earn none unless `.commit/conventions.md` overrides this.
 - **Format:** Keep a Changelog 1.1.0 is the baseline (`Added`, `Changed`, `Fixed`,
   `Removed`, `Security` under `## [Unreleased]`). Read the top of the file first and
@@ -113,7 +113,7 @@ When `git commit` aborts in a hook:
 
 1. Report the hook output and verify no commit was created (`git rev-parse HEAD` unchanged).
 2. Act by failure kind — never pass `--no-verify` (`-n`) or run unrelated test suites:
-   - **Mutating auto-fixer** (`trailing-whitespace`, `end-of-file-fixer`, `prettier`,
+   - **Mutating auto-fixer** (`trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `prettier`,
      `eslint --fix`, `ruff`, `rustfmt`): the hook already rewrote staged files and left
      `MM`/`AM` in `git status`. Inspect the diff on those paths. If a file had unstaged
      human edits outside the task before committing, do **not** blind-stage the worktree

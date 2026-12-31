@@ -1,6 +1,6 @@
 # Conventional Commits Quick Reference
 
-Format: `type(scope): description`
+Format: `type[(scope)]: description` (`<= 72` characters; omit `(scope)` when `scopes` is `false`).
 
 ## Types
 
@@ -24,7 +24,7 @@ Short identifier for the area of the codebase: `auth`, `api`, `db`, `ui`, `cli`,
 
 ## Breaking Changes
 
-Add `!` after type or `BREAKING CHANGE:` in footer:
+Add `!` after `type` (or `type(scope)`) or `BREAKING CHANGE:` in footer:
 
 ```
 feat(api)!: change authentication to use bearer tokens
@@ -45,15 +45,3 @@ feat(auth): add JWT-based user authentication
 
 Closes #42
 ```
-
-## Quick Decision Guide
-
-- Added something new? → `feat`
-- Something was broken and you fixed it? → `fix`
-- Changed how code is organized but not what it does? → `refactor`
-- Only touched tests? → `test`
-- Only touched docs? → `docs`
-- Updated CI/CD pipelines? → `ci`
-- Updated dependencies or build tooling? → `build`
-- Routine repository maintenance? → `chore`
-- Made something faster? → `perf`
