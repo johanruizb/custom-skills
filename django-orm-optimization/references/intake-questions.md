@@ -127,7 +127,7 @@ Reference for **Phase 0** (bare invocations or messages missing a target) and **
 
 | Value | Label | Description | Next |
 |---|---|---|---|
-| `apply_all` | Apply all proposed fixes (Recommended) | Apply ORM rewrites, justified indexes/migrations, and regression tests. | Phase 4 (full) → Phase 5 |
+| `apply_all` | Apply all proposed fixes (Recommended) | Apply ORM rewrites, justified index migration files (unapplied to live DBs), and regression tests. | Phase 4 (full) → Phase 5 |
 | `orm_only` | Apply ORM fixes only (no migrations) | Apply query, prefetch, pushdown, and projection fixes; skip model indexes and migrations. | Phase 4 (skip step 4 indexes) → Phase 5 |
 | `select_targets` | Choose specific targets | Provide which targets or numbered findings from the plan to fix. | Ask `selected_targets` → Phase 4 → Phase 5 |
 | `audit_only` | Stop with audit report | Keep files untouched and close with the measured audit ledger. | Phase 5 (read-only ledger) |

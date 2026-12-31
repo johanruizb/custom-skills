@@ -4,7 +4,7 @@ description: "Optimize or audit Django ORM queries (views, DRF serializers, admi
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "1.1.0"
+  version: "1.2.0"
   platforms: [linux, macos, windows]
   hermes:
     tags: [django, orm, python, sql, performance, queries, n-plus-one, database, optimization]
@@ -115,7 +115,7 @@ Apply changes in descending impact order (restricted to approved targets when `a
 1. **Eliminate round-trips:** `select_related` (FK/OneToOne), `prefetch_related` + custom `Prefetch(queryset=..., to_attr=...)` (reverse FK/M2M, filtered or column-trimmed prefetches), `prefetch_related_objects`, `in_bulk`, `bulk_create` / `bulk_update` / queryset `.update()` and `.delete()`.
 2. **Push computation into SQL:** `annotate` / `aggregate`, `Subquery` + `OuterRef` (clearing default `.order_by()` when grouping), `Exists`, `FilteredRelation`, `Case`/`When`, `F`/`Q`, `Window`, DB `.count()`/`.exists()` when rows are not iterated, and `RawSQL` / CTEs only when the ORM cannot produce an efficient plan.
 3. **Trim payload & hydration:** `.values()` / `.values_list()` when downstream code does not need model instances; `.only()` / `.defer()` only after auditing every downstream attribute read; `.iterator(chunk_size=...)` strictly for internal batch/streaming processing (following the project's Django version rules with `prefetch_related`).
-4. **Align DB indexes (skip when `apply_confirmation=orm_only`):** Add composite (Equality → Sort → Range), partial (`condition=Q(...)`), covering (`include=[...]`), or GIN/trigram `Meta.indexes` backed by `EXPLAIN` evidence; author lock-safe migrations (e.g., `AddIndexConcurrently` with `atomic = False` on large PostgreSQL tables).
+4. **Align DB indexes (skip when `apply_confirmation=orm_only`):** Add composite (Equality → Sort → Range), partial (`condition=Q(...)`), covering (`include=[...]`), or GIN/trigram `Meta.indexes` backed by `EXPLAIN` evidence; author lock-safe migration **files** locally for review (e.g., `AddIndexConcurrently` with `atomic = False` on large PostgreSQL tables), validate with `makemigrations --check --dry-run`, and leave running `migrate` or any live DDL (`CREATE`/`DROP INDEX`) to the operator after explicit approval.
 5. **Preserve semantics:** Avoid multi-M2M `Count` cartesian products (`Subquery` instead of wide joins), guard `NULL` three-valued logic (`exclude` vs `~Q`), and keep explicit `order_by` tie-breakers when caller ordering matters.
 6. **Respect the contract ceiling:** If full-set serialization remains CPU/memory-bound after steps 1–4, switch serialization input to `.values()` dicts or stream the identical unpaginated payload shape (`StreamingHttpResponse`), or escalate to the user instead of adding pagination.
 
@@ -162,6 +162,6 @@ Include any unmeasured constraints, migrations added, tests added/run, and volum
 - [ ] Multi-row baseline measured before editing (or runtime block explicitly documented).
 - [ ] Every observed query mapped to `file:line` and classified (round-trip, pushdown, hydration, plan/index).
 - [ ] Rewrites preserve SQL semantics (`Subquery` vs multi-M2M cross-products, `NULL` logic, ordering tie-breakers).
-- [ ] Any new indexes justified by `EXPLAIN` and backed by safe migrations (when permitted by mode).
+- [ ] Any new indexes justified by `EXPLAIN`, backed by lock-safe migration files authored for review (when permitted by mode), with live DDL left operator-run.
 - [ ] Before/after parity verified and query-count regression tests (`assertNumQueries`) added and passing (for edit runs).
 - [ ] Final ledger matches active mode (before → after metrics for edits; read-only prioritized findings for `audit`).

@@ -156,7 +156,7 @@ class Migration(migrations.Migration):
     ]
 ```
 
-Checklist before generating concurrent index migrations:
+Checklist when authoring concurrent index migration files for operator review:
 - Verify `makemigrations` matches `Meta.indexes` state if using `AddIndexConcurrently` (replace `migrations.AddIndex` with `AddIndexConcurrently` and set `atomic = False`, keeping the exact `model_name` and `index` definition so Django's migration state stays in sync).
-- `AddIndexConcurrently` cannot run inside a transaction (`atomic = False`), and if it fails mid-build on Postgres, an `INVALID` index must be dropped before retrying.
+- `AddIndexConcurrently` cannot run inside a transaction (`atomic = False`); if a run fails mid-build on Postgres, report the resulting `INVALID` index name with a `DROP INDEX CONCURRENTLY` recovery note for the operator to review and execute after approval. Leave live `migrate` and `DROP INDEX` execution to the operator.
 - Always run `python3 manage.py makemigrations --check --dry-run` (or the project virtualenv's `python`) after editing models/migrations to verify state consistency.
