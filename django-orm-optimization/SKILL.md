@@ -1,6 +1,6 @@
 ---
 name: django-orm-optimization
-description: "Optimize or audit Django ORM queries across views, DRF serializers, admin, templates, and tasks while preserving response contracts without pagination. Use when a Django path is slow, triggers N+1 or duplicate SQL, over-fetches rows or columns, or the user asks to optimize or audit Django queries ('optimizar queries de django', 'optimizar el ORM', 'quitar N+1', 'mejorar consultas django')."
+description: "Optimize or audit Django ORM queries (views, DRF serializers, admin, templates, tasks) while preserving unpaginated response contracts. Triggers: slow Django paths, N+1 or duplicate SQL, over-fetching, 'optimizar queries de django', 'optimizar el ORM', 'quitar N+1'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode

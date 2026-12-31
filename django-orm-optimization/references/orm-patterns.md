@@ -116,7 +116,7 @@ Reference for Phase 4. Select only the patterns matching the bottleneck class fo
 
 ### `iterator(chunk_size=...)` (Internal Streaming Only)
 - **Use for:** Management commands, Celery batch jobs, or contract-identical `StreamingHttpResponse` generators where caching all rows in `QuerySet._result_cache` would blow memory.
-- **Version rule:** In **Django 4.1+**, `iterator(chunk_size=N)` supports `prefetch_related` (evaluating prefetches per chunk) and **requires** `chunk_size` to be specified. Before Django 4.1, `iterator()` cannot combine with `prefetch_related`.
+- **Version rule:** In **Django 4.1+**, `iterator(chunk_size=N)` supports `prefetch_related` (evaluating prefetches per chunk) and requires `chunk_size` when combined with `prefetch_related`. Before Django 4.1, `iterator()` cannot combine with `prefetch_related`.
 - **PostgreSQL + PgBouncer:** Server-side cursors used by `iterator()` fail under PgBouncer transaction pooling unless `DISABLE_SERVER_SIDE_CURSORS = True` is configured in `DATABASES` (in which case Django still chunks client-side or you should use keyset chunking `id__gt=last_id` internally).
 - **Contract boundary:** Never expose `iterator()` as API pagination or row truncation; if returning an HTTP payload, output must remain the exact unpaginated format.
 

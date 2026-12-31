@@ -10,10 +10,16 @@ Reference for Phase 2 (measuring SQL/plans) and Phase 4 (adding justified indexe
 Run via `manage.py shell` or a temporary test against realistic multi-row data:
 
 ```python
+import re
 import time
 from collections import Counter
 from django.db import connection, reset_queries
 from django.test.utils import CaptureQueriesContext
+
+def normalize_sql(sql: str) -> str:
+    s = re.sub(r"'(?:''|[^'])*'", "?", sql)
+    s = re.sub(r"\b\d+\b", "?", s)
+    return re.sub(r"\bIN\s*\([^)]*\)", "IN (?)", s, flags=re.IGNORECASE)
 
 reset_queries()
 t0 = time.perf_counter()
@@ -22,10 +28,10 @@ with CaptureQueriesContext(connection) as ctx:
 elapsed_ms = (time.perf_counter() - t0) * 1000
 
 sql_times = [float(q.get("time", 0)) * 1000 for q in ctx.captured_queries]
-normalized = Counter(q["sql"].split(" WHERE ")[0] for q in ctx.captured_queries)
+normalized = Counter(normalize_sql(q["sql"]) for q in ctx.captured_queries)
 
 print(f"Total queries: {len(ctx)} | SQL time: {sum(sql_times):.2f} ms | Wall time: {elapsed_ms:.2f} ms")
-print("Top repeated prefixes:", normalized.most_common(5))
+print("Top repeated SQL templates:", normalized.most_common(5))
 for q in sorted(ctx.captured_queries, key=lambda x: float(x.get("time", 0)), reverse=True)[:5]:
     print(f"{float(q.get('time', 0)) * 1000:.2f} ms -> {q['sql'][:240]}")
 ```
@@ -153,4 +159,4 @@ class Migration(migrations.Migration):
 Checklist before generating concurrent index migrations:
 - Verify `makemigrations` matches `Meta.indexes` state if using `AddIndexConcurrently` (replace `migrations.AddIndex` with `AddIndexConcurrently` and set `atomic = False`, keeping the exact `model_name` and `index` definition so Django's migration state stays in sync).
 - `AddIndexConcurrently` cannot run inside a transaction (`atomic = False`), and if it fails mid-build on Postgres, an `INVALID` index must be dropped before retrying.
-- Always run `python manage.py makemigrations --check --dry-run` after editing models/migrations to verify state consistency.
+- Always run `python3 manage.py makemigrations --check --dry-run` (or the project virtualenv's `python`) after editing models/migrations to verify state consistency.
