@@ -39,7 +39,7 @@ npx skills add johanruizb/custom-skills --skill git-commit --global
 
 Compare a project's `CHANGELOG.md` against its git commit history to find missing user-facing entries and poorly written entries — internal-process wording ("Reparados 17 hallazgos en el código"), vague bullets, wrong category, wrong language/format, duplicates, or internal-only changes listed as user-facing. Audits read-only by default and edits the changelog only when asked to fix findings.
 
-Shares `git-commit`'s `.commit/` conventions: uses the same user-facing vs internal commit eligibility rules, follows the changelog's own categories, language, and order, and aligns changelog sections with git tags/dates to establish the audited commit window. Reports every finding with evidence (commit hash or `file:line`) plus a concrete rewrite or removal, and never creates a changelog or commits.
+Shares `git-commit`'s `.commit/` conventions: uses the same user-visible effect vs internal commit eligibility rules, treats a revert that cancels an unreleased change as net-zero, follows the changelog's own categories, language, ordering, and breaking-change marking, and aligns changelog sections with git tags/dates to establish the audited commit window. Reports every finding with evidence (commit hash or `file:line`) plus a concrete rewrite or removal, and never creates a changelog or commits.
 
 **Structure:**
 
