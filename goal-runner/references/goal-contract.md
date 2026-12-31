@@ -189,7 +189,7 @@ Forbidden:
 
 The last four weaken acceptance. An agent-initiated weakening is a goal change and goes to handoff. A user-initiated change is recorded as an amendment and the run continues.
 
-After an amendment, update the freeze date and re-run any gate whose command changed.
+Preserve the original `Frozen` date; record amendment dates in the table and re-run any gate whose command changed.
 
 ## Subgoals (Optional)
 
@@ -197,11 +197,11 @@ Decompose only when the goal has several independently deliverable outcomes, or 
 
 Keep the subgoals in the same `GOAL.md`, not in nested `.goal/` folders:
 
-| ID | Deliverable | Depends on | Gates | State |
-|---|---|---|---|---|
-| S1 | CSV serializer | — | G1, G2 | pending |
-| S2 | CLI flag and wiring | S1 | G3, G4 | pending |
-| S3 | Docs and end-to-end | S1, S2 | G5 | pending |
+| ID | Deliverable | Criteria | Depends on | Gates | State |
+|---|---|---|---|---|---|
+| S1 | CSV serializer | D1, D2 | — | G1, G2 | pending |
+| S2 | CLI flag and wiring | D1 | S1 | G3, G4 | pending |
+| S3 | Docs and end-to-end | D3 | S1, S2 | G5 | pending |
 
 Rules:
 

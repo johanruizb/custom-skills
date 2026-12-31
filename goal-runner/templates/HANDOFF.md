@@ -44,9 +44,9 @@ Option `<n>` — <one sentence: why this one over the others>.
 1. <The exact value, decision, or permission the human must provide.>
 2. Invoke goal-runner on `.goal/<slug>/`; it re-verifies `<gate>` and continues at `<next action>`.
 
-## Do not
+## Guardrails
 
-- <The tempting shortcut that violates the contract, e.g. hardcode a key, disable a gate, or mark a failed check manual.>
+- <Contract/policy boundary to preserve while resolving, e.g., use environment variables for credentials and keep all runnable gates active.>
 
 <!-- On resolution, append (do not edit the block above):
 

@@ -1,6 +1,6 @@
 ---
 name: goal-runner
-description: "Turn a request into a verifiable goal and drive it to completion without check-ins. Use when the user says 'define una meta', 'hazlo autónomo', 'no me pidas confirmación', 'trabaja hasta terminarlo', 'sigue sin parar', 'goal', 'keep going', 'do not stop until done', or asks to resume a goal from `.goal/`. Freezes a contract with observable done criteria and a runnable gate per criterion, persists plan, progress, and append-only evidence in `.goal/<slug>/`, and lets a new session resume from disk without re-explaining anything."
+description: "Turn a request into a verifiable goal and execute it autonomously to green gates via `.goal/<slug>/` (contract, state, append-only evidence). Triggers: 'define una meta', 'hazlo autónomo', 'trabaja hasta terminarlo', 'goal', 'keep going', 'do not stop until done', or resuming `.goal/`."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -54,12 +54,12 @@ One folder per goal at the root of the repository being changed. The slug is keb
 |---|---|---|
 | `GOAL.md` | The frozen contract: goal, done criteria, gates, no-goals, constraints, assumptions, budget, amendments. | Written before work; changed only through Amendments. |
 | `STATE.md` | Live plan, gate status, iteration count, strategy, blockers, backlog, and the exact next action. | Rewritten after every lap and before any yield. |
-| `EVIDENCE.md` | Append-only log: gate, command, cwd, exit code, output, timestamp. | Append only. Never edit or delete an entry. |
+| `EVIDENCE.md` | Append-only log: gate, command, cwd, exit code, verdict, output, timestamp. | Append only. Never edit or delete an entry. |
 | `HANDOFF.md` | The single escalation: block, options, recommendation, resume steps. | Written only on a hard block. |
 
 Track `.goal/` with the work or ignore it, following the repo's habit; either way it stays on disk until the goal closes. The contract and state are the interface between runs. If a cold start cannot act from them, they are incomplete.
 
-Templates: `templates/GOAL.md`, `templates/STATE.md`, `templates/HANDOFF.md`. Authoring detail: `references/goal-contract.md`.
+Templates: `templates/GOAL.md`, `templates/STATE.md`, `templates/HANDOFF.md`. Authoring detail: `references/goal-contract.md`. Tool mapping and harness limits: `references/harness-adapters.md`.
 
 ## Autonomy Policy
 
@@ -80,10 +80,11 @@ Read `.goal/` before anything else.
 
 **New goal** — no folder matches the request. Choose the slug and go to Phase 1.
 
-**Existing goal** — the user named a slug, or exactly one goal is `draft`, `active`, `blocked`, or `done`: read `GOAL.md`, then `STATE.md`, then the tail of `EVIDENCE.md`.
+**Existing goal** — the user named a slug, or exactly one goal is `draft`, `frozen`, `active`, `blocked`, or `done`: read in order — `HANDOFF.md` (if present), `GOAL.md`, `STATE.md`, then the tail of `EVIDENCE.md`.
 
-- If `HANDOFF.md` exists, read it first. It is cleared when a `## Resolution` section follows the block or when the user supplies what the block names; otherwise present it and stop. On clearing, append the resolution to `HANDOFF.md` and `STATE.md`, then continue at the recorded next action.
+- If `HANDOFF.md` exists, check it first. It is cleared when a dated `## Resolution` section follows the block or when the user supplies what the block names; otherwise present it and stop. On clearing, append the resolution to `HANDOFF.md` and `STATE.md`, then continue at the recorded next action.
 - A `draft` goal resumes at Phase 1: finish and freeze the contract before acting.
+- A `frozen` goal resumes at Phase 3: set `Status: active` and execute the first red gate's action (or recorded next action).
 - Re-run the last gate named in `STATE.md`. Do not trust its recorded status.
 - Green → execute the recorded next action. Red → the next action is to repair it; record the fresh result before acting.
 - If `GOAL.md` says `done`, resume as a **re-verification**: run every gate fresh. All green → confirm done with new evidence. Any red → set `Status: active`, record the failure, and repair. A done claim rots like any other.
@@ -124,7 +125,7 @@ Check each gate for the common failures:
 - It measures a proxy (the file exists) where the criterion is behavior (the CLI prints the header).
 - It depends on ambient state: network, a warm cache, an unset variable, a different shell.
 
-Fix the gate, not the criterion. Then set `Status: frozen` and the freeze date in `GOAL.md`.
+Fix the gate, not the criterion. For absence gates (no secrets, no broken links), run the negative control described in `references/goal-contract.md`. Then set `Status: frozen` and the freeze date in `GOAL.md`.
 
 **Completion criterion:** every gate has a baseline result on record; every gate that was green before any work is either a genuinely pre-met criterion or rewritten; the contract is frozen.
 
@@ -163,7 +164,7 @@ If any gate is red, missing, or backed only by older evidence, the goal is not d
 
 ## Phase 5 — Handoff
 
-Write `HANDOFF.md` from the template only when one of three conditions holds:
+Write `HANDOFF.md` from `templates/HANDOFF.md` (block tests, option design, and resolution rules: `references/handoff.md`) only when one of three conditions holds:
 
 - A credential, permission, or external access is missing and cannot be legitimately obtained from the environment.
 - An ambiguity makes two incompatible deliverables possible, and choosing one would waste the other.

@@ -6,7 +6,7 @@ Copy to `.goal/<slug>/GOAL.md` and fill every section. Write the gates before an
 
 # Goal: <one sentence, outcome not activity>
 
-- Slug: `<kebab-case, three words or fewer>`
+- Slug: `<short kebab-case>`
 - Created: `<YYYY-MM-DD>`
 - Status: `draft | frozen | active | done | blocked`
 - Frozen: `<YYYY-MM-DD or ->`

@@ -56,13 +56,9 @@ Cursor, Windsurf, Copilot, and similar agents have file and terminal tools under
 - **Output.** Capture long output to a file; quote the decisive line in `EVIDENCE.md`. Do not paste secrets.
 - **Processes.** Stop dev servers, watchers, and background jobs when the lap no longer needs them. A gate that leaves a server running makes the next run depend on ambient state.
 
-## When the Harness Cannot Do It
+## Additional Limits
 
-State the limitation before starting, not after failing:
+State missing capabilities before freezing the contract (see Capability Map above for `file_write` and `cmd_exec`):
 
-- No `file_write` → the goal cannot persist or resume. Run it as a one-turn task or decline.
-- No `cmd_exec` → only manual gates. Record that verification rests on artifacts and judgment.
 - No network → live integration gates cannot run. A missing credential or network path is a handoff if the criterion requires it.
 - Read-only filesystem → no contract, no evidence. Stop and say why.
-
-No helper script is required by this skill. The gates are the project's own commands, and a wrapper would add a layer between the evidence and the thing it measures. Add one only if a real gate proves too ambiguous to express as a command; the justification belongs in that goal's `GOAL.md`.

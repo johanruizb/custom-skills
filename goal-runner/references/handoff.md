@@ -32,17 +32,7 @@ Test: the count is in `STATE.md` and matches the contract. Reaching the cap is n
 
 ## Not Blocks
 
-These are work, and they belong in the loop:
-
-- A failing test, a compile error, a flaky gate (one re-run, then treat it as red).
-- A design choice with evidence on one side. Decide, record the decision, continue.
-- A dependency conflict, a missing local tool, a version mismatch.
-- An unfamiliar codebase, a large diff, a long test suite.
-- A task the agent dislikes or finds tedious.
-- "Should I commit / push / deploy?" when the goal implies it. The autonomy policy already answered.
-- "Shall I continue?" Nothing in the goal is blocked.
-
-Turning any of these into a handoff spends the user's attention on a decision the run was supposed to make.
+Failing tests, compile errors, a flaky gate (one re-run, then red), evidence-backed design choices, dependency/version mismatches, large diffs, or actions already authorized by the goal (commit/push/deploy) are normal loop work: decide, record in `STATE.md`, and continue. Reserve handoffs strictly for the three hard blocks above.
 
 ## One Handoff
 
@@ -52,61 +42,15 @@ Never drip questions into chat while a handoff is open. The file is the channel.
 
 ## Anatomy
 
-```markdown
-# Handoff: <slug>
+Use `templates/HANDOFF.md` for the exact skeleton. Each section earns its place:
 
-- Date: <ISO 8601>
-- Status: blocked
-- Block kind: missing access | invalidating ambiguity | budget spent
-
-## Done
-
-- D1 — <state>; evidence: `EVIDENCE.md` <timestamp> / <gate>
-- D2 — <state>; evidence: ...
-
-## Remaining
-
-- <task> — next action: `<exact command or edit>`
-- <task> — next action: ...
-
-## The block
-
-<What cannot proceed, and why. One paragraph.>
-
-```
-<command>
-<exact error, redacted>
-```
-
-## Options
-
-1. **<option>** — <what it unblocks>. Cost: <time, money, risk>.
-2. **<option>** — <what it unblocks>. Cost: <...>.
-3. **Do nothing** — <consequence>. (Only when it is a real option.)
-
-## Recommendation
-
-Option <n> — <one sentence: why this one over the others>.
-
-## To resume
-
-1. <The exact value, decision, or permission the human must provide.>
-2. Invoke goal-runner on `.goal/<slug>/`; it re-verifies <gate> and continues at `<next action>`.
-
-## Do not
-
-- <The tempting shortcut that would violate the contract or the autonomy policy.>
-```
-
-Every section earns its place:
-
-- **Done** — evidence, so the human does not redo finished work. Use criterion IDs, not prose summaries.
+- **Done** — evidence with criterion IDs, so the human does not redo finished work.
 - **Remaining** — the exact next action, so resuming is mechanical.
-- **The block** — the command and the error. Without them the human cannot tell a missing key from a broken client.
-- **Options** — real alternatives with cost and risk. A single option is a demand, not a decision.
-- **Recommendation** — the agent has the most context; withholding a recommendation is abdicating it.
-- **To resume** — what to provide and what happens next.
-- **Do not** — the workaround that looks reasonable and violates the goal.
+- **The block** — the command and redacted error, distinguishing a missing key from a broken client.
+- **Options** — real alternatives with cost and risk (not a single demand).
+- **Recommendation** — one choice with its trade-off.
+- **To resume** — exact input needed and first command on resume.
+- **Guardrails** — the tempting shortcut to avoid while unblocking.
 
 ## Options That Are Actually Options
 
@@ -131,12 +75,10 @@ When the human provides what the block names:
 
 1. Record the resolution in `STATE.md`: date, what was provided, and which blocker it clears.
 2. If acceptance changed, add an amendment to `GOAL.md` with the user's decision and its reason.
-3. Append a `## Resolution` section to `HANDOFF.md` with the date and the outcome. Do not edit the original block.
+3. Append a `## Resolution — <YYYY-MM-DD>` section to `HANDOFF.md` (`Provided`, `Consequence`, `Resumed at`). Keep the original block intact.
 4. Re-run the gate that was blocked, fresh, and continue at the recorded next action.
 
-On any later cold start, a dated `## Resolution` after the block means the block is cleared; do not stop on the old block. A handoff without a resolution is still open.
-
-Never ask the same question twice. If the provided information is insufficient, say exactly what is still missing and why — once, in the same file.
+On any later cold start, a dated `## Resolution — <YYYY-MM-DD>` after the block means the block is cleared; proceed at the resumed step. If the provided information is still incomplete, note exactly what remains missing once in the same file.
 
 ## Secrets
 
@@ -189,7 +131,7 @@ Option 1 — it closes D3 with no residual risk, and the sandbox key is separate
 1. Export a sandbox `EXCHANGE_API_KEY` in the shell that runs the tests.
 2. Invoke goal-runner on `.goal/exchange-rate-sync/`; it re-verifies G3 and continues at the integration command.
 
-## Do not
+## Guardrails
 
-- Hardcode a key, disable the integration test, or mark D3 manual.
+- Keep credentials in environment/secret stores, keep the integration test enabled, and keep D3 runnable.
 ```

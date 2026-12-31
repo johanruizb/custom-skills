@@ -132,7 +132,7 @@ If the user sends a message mid-goal:
 - A change to scope or acceptance: record it as a user amendment in `GOAL.md`, update the plan, and continue.
 - A request to stop: stop. Record the status and leave the state resumable.
 
-Never end a turn with "shall I continue?", "should I proceed?", "let me know if you want me to keep going", or a progress summary that reads like a final report. End with a green verification, a handoff, or a state written for the next turn.
+Close every turn with a green verification, a handoff, or a resumable `STATE.md` ready for the next turn.
 
 ## Cold Start Procedure
 
