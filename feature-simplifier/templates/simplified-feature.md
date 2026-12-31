@@ -34,13 +34,13 @@
 
 | Capability | Decision | Existing Target (`file:symbol`) | Notes |
 |---|---|---|---|
-| | `REUSE` / `EXTEND` / `REJECTED` / `NEW` | | |
+| | `REUSE` / `EXTEND` / `REJECTED` / `NEW` (absent from repo) | | |
 
 ## 5. Consolidated Flow & Minimal UI
 
 - **View 1 (<Name>):** Role-scoped access (`Actor A` vs `Actor B`), filters, and primary actions.
 - **View 2 (<Name>, if needed):** Unified detail + activity timeline (`All | ...`).
-- **Calendar / Schedule integration:** <how events surface in existing or unified view>.
+- **Shared surface integration (if applicable):** <how data surfaces in existing calendar, feed, or list views>.
 
 ## 6. Phased Delivery Order
 

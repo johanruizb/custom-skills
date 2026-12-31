@@ -1,6 +1,6 @@
 ---
 name: feature-simplifier
-description: "Simplify, deduplicate, and re-order an overly complex feature proposal against an existing codebase before building it. Use when a client spec or feature idea is bloated, overlaps with modules the app already has, or mixes domain logic with premature UI details ('simplifica esta idea', 'simplificar requerimiento', 'deduplicar con lo que ya existe', 'reordena esta propuesta', 'reducir complejidad')."
+description: "Simplify, deduplicate, and re-order a bloated feature proposal or client spec against an existing codebase before building it. Triggers: 'simplifica esta idea', 'deduplicar con lo que ya existe', 'reordena esta propuesta', 'simplify this feature spec'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -80,16 +80,9 @@ Skip to Phase 3 (marking the run `ungrounded`) only when no target codebase exis
 
 ## Phase 3: Cut, Merge & Deduplicate
 
-Load `references/simplification-lenses.md` and apply its seven lenses in order across the Requirement Ledger and Overlap Map.
+Load `references/simplification-lenses.md` (owns both disposition definitions/evidence requirements and the seven simplification lenses) and apply them across the Requirement Ledger and Overlap Map:
 
-1. Assign exactly one disposition to each `R-xx`:
-   - `KEEP` — essential to the Core Job and absent from the app.
-   - `REUSE` — fulfilled as-is by an existing capability (cite verified `file:symbol`).
-   - `EXTEND` — fulfilled by adding minimal fields, roles, or filters to an existing model/view (cite verified `file:symbol`).
-   - `MERGE` — collapsed with another requirement, role view, state, or log.
-   - `SIMPLIFY` — core intent kept with a lighter mechanism (e.g., native PDF link instead of embedded viewer; role-scoped actions on one screen instead of two portals).
-   - `DEFER` — valid enhancement pushed out of v1 into a later slice.
-   - `CUT` — redundant UI micromanagement or ceremony with no domain necessity.
+1. Assign exactly one disposition (`KEEP`, `REUSE`, `EXTEND`, `MERGE`, `SIMPLIFY`, `DEFER`, `CUT`) to each `R-xx`, matching the evidence rules in `references/simplification-lenses.md`.
 2. Stress-test the surviving `KEEP`/`EXTEND`/`SIMPLIFY` set against four checks:
    - **Entity count:** Can two proposed entities become one entity with a type/scope or an attribute on an existing table?
    - **View count:** Can separate role views share one permission-aware screen?
@@ -100,16 +93,7 @@ Load `references/simplification-lenses.md` and apply its seven lenses in order a
 
 ## Phase 4: Re-order into the Simplified Blueprint
 
-Load `templates/simplified-feature.md` and emit the blueprint in strict dependency order — domain first, UI last:
-
-1. **Core Job & Scope Boundary** — what v1 solves and what it leaves out.
-2. **Complexity Delta (Before vs After)** — count of entities, views, states, and custom subsystems before vs after simplification.
-3. **Simplified Domain & State Machine** — minimal new tables/fields, extensions to existing models, and the pruned state transitions.
-4. **Reuse & Integration Map** — exact existing modules reused or extended (`file:symbol`), and what new code stays strictly new.
-5. **Consolidated Flow & Minimal UI** — role-scoped screens and user actions, stripped of redundant views and premature widget rules.
-6. **Phased Delivery Order** — Slice 1 (smallest end-to-end usable loop) followed by Slice 2+ (deferred enhancements), each shippable independently.
-7. **Requirement Accounting Table** — full `R-01..R-N` traceability ledger (`Original` | `Disposition` | `Where it lives / Rationale`).
-8. **Open Decisions** — only genuine product choices where two lean options exist (e.g., editability after approval, file versioning vs replace-in-place).
+Load `templates/simplified-feature.md` and fill all eight sections in strict dependency order — domain first, reuse second, UI third, phased delivery slices last, closing with the `R-01..R-N` Requirement Accounting Table and Open Decisions.
 
 Write to the requested output file when one was specified; otherwise present directly in chat.
 
