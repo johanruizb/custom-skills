@@ -1,6 +1,6 @@
 ---
 name: screaming-architecture-refactor
-description: "Reorganize a project subpath into Screaming Architecture: capability-first folders that collocate components, services, models, tests, and their imports. Use for feature-folder migration or restructuring, including incremental analyze/apply/verify runs on one directory at a time."
+description: "Reorganize a project subpath into Screaming Architecture capability folders with collocated files and rewritten imports. Supports incremental `analyze`, `apply`, and `verify` runs per directory."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -89,8 +89,8 @@ Completion criterion: the file count you collected equals the count reported by 
 
 For every file, determine what it actually does — not what its name suggests. Read enough of each file to identify:
 
-- The capability/domain it serves (auth, billing, reports, onboarding, etc.).
-- Its role within that capability (component, service, model/schema, hook, type, validation, test, util, asset, config, doc, barrel).
+- The capability/domain it serves (auth, billing, reports, `shared`, `meta` for collocated docs, etc.).
+- Its role within that capability (full enum in `references/inventory-template.md`).
 - Whether it is genuinely shared across multiple capabilities or belongs to exactly one.
 
 **Batch-scan strategy for large directories (50+ files):** Do NOT read files one at a time. Instead, use a two-pass approach:
@@ -98,7 +98,7 @@ For every file, determine what it actually does — not what its name suggests. 
 1. **Pass 1 — Gather metadata in bulk.** Use the code-runner capability to run a short script that reads the first ~60 lines + imports/exports of every file in one batch. Store results in a JSON file. This gives you the head (first meaningful lines), exports list, and import list for every file in a single tool call.
 2. **Pass 2 — Classify from the metadata.** Iterate over the stored metadata and assign capability + role to each file. Only re-read a file individually when the head + exports are insufficient to classify.
 
-This approach handles 196 files in ~2 tool calls instead of 196. Read more only when classification is ambiguous. See `references/batch-scan-strategy.md` for the full two-pass procedure with example code.
+This approach replaces per-file reads with two tool calls. Read more only when classification is ambiguous. See `references/batch-scan-strategy.md` for the full two-pass procedure with example code.
 
 **Handling AGENTS.md / SECURITY.md / collocated docs:** These are documentation files that describe a capability folder. They are NOT stays-in-place — they move with their capability folder as collocated docs. Classify them as `meta` capability, `doc` role. In the move map, they move alongside the code they document.
 
@@ -120,7 +120,7 @@ Completion criterion: for every file in `TARGET_PATH`, you know (a) who imports 
 
 Group files by the capability they serve. A capability is a coherent slice of business value the system offers (auth, checkout, reporting, member management, audit log, etc.). Files serving more than one capability are candidates for a `shared/` (or `common/`, `platform/`) folder — but only if they are genuinely cross-cutting. A file used by two features that are themselves part of the same capability does not qualify as shared.
 
-Completion criterion: every file is assigned to exactly one capability or to `shared`. No file is left in a "misc" bucket; if you are tempted to create one, re-classify.
+Completion criterion: every file is assigned to one capability, `meta` (collocated docs), or `shared`. No file is left in a "misc" bucket; if you are tempted to create one, re-classify.
 
 #### Step 5 — Propose the target tree
 

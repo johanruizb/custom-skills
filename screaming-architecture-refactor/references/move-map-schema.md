@@ -43,6 +43,7 @@ config_updates:
 - Every `destination` must not exist (unless `kind: merge`).
 - `kind: delete` requires `evidence` to cite either (a) the duplicate file with a content hash or diff, (b) the generator that produces it, or (c) the reference search that returned zero hits.
 - `kind: stay` requires `evidence` to cite the constraint (framework-imposed location, build config that must sit at a fixed path, etc.).
+- `kind: stay` and `kind: delete` rows live in the move map as the single source of truth; Plan Artifact sections 5 (**Stays-in-place**) and 6 (**Deletions**) summarize them.
 - `import_rewrites` must cover every consumer found in Step 3's reference graph — both inside and outside `TARGET_PATH`.
 - `barrel_updates` and `config_updates` are optional sections; include them only when the row triggers a barrel or config change.
 - A row with `external_refs? = yes` must have at least one `import_rewrites` entry for a file outside `TARGET_PATH`.
@@ -51,10 +52,9 @@ config_updates:
 
 ```
 for each row:
-  assert exists(source) or kind == "stay"  # stay rows may already be at destination
+  assert exists(source)
   if kind == "move": assert not exists(destination)
-  if kind == "delete": assert evidence != ""
-  if kind == "stay": assert evidence != ""
+  if kind in ("delete", "stay"): assert destination == "—" and evidence != ""
   if external_refs == "yes": assert len(import_rewrites) >= 1
 ```
 

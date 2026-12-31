@@ -13,11 +13,11 @@ One row per file, in this exact column order:
 ## Columns
 
 - **source** — path relative to `PROJECT_ROOT`, using forward slashes.
-- **capability** — the domain/capability the file serves (`auth`, `billing`, `reports`, `shared`, `?` if unresolved).
+- **capability** — the domain/capability the file serves (`auth`, `billing`, `reports`, `shared`, `meta` for collocated docs, `?` if unresolved).
 - **role** — one of: `component`, `service`, `model`, `schema`, `hook`, `type`, `validation`, `test`, `util`, `asset`, `config`, `doc`, `barrel`, `entrypoint`, `story`, `fixture`, `other`.
 - **language** — `ts`, `tsx`, `js`, `jsx`, `py`, `rs`, `go`, `json`, `yaml`, `md`, `css`, `html`, `sql`, `other`.
 - **responsibility** — one-line description of what the file actually does, based on its content (not its name).
-- **shared?** — `yes` only if the file is used by 2+ distinct capabilities; otherwise `no`.
+- **shared?** — `yes` if imported by 2+ distinct capabilities (use `capability: shared` for cross-cutting code, or the owning domain when one capability owns it and others consume it); otherwise `no`.
 - **ambiguous?** — `yes` if classification is uncertain and needs resolution before Step 5; otherwise `no`.
 
 ## Example
@@ -33,5 +33,5 @@ One row per file, in this exact column order:
 
 - Do not omit any file. If the inventory row count != `find <TARGET_PATH> -type f | wc -l`, the scan is incomplete.
 - Dotfiles (`.eslintrc`, `.storybook/config.js`, `.env.example`, `.gitkeep`) are included.
-- Generated files (build output, `.next/`, `dist/`, `__pycache__/`) are listed with role `other` and responsibility `generated — do not move` so they are explicitly excluded from the move map rather than silently ignored.
+- Generated files (build output, `.next/`, `dist/`, `__pycache__/`) are listed with role `other` and responsibility `generated — do not move`, and routed to **Stays-in-place** (`kind: stay`).
 - Ambiguous files must be resolved (read more content, trace imports) before Step 5. A file may not enter the move map with `ambiguous? = yes`.

@@ -7,26 +7,29 @@ Used by Step 2 of the screaming-architecture-refactor skill. When `TARGET_PATH` 
 Use the code-runner capability to run a short script that reads the first ~60 lines + imports/exports of every file in one batch. Store results in a JSON file.
 
 ```python
-import json, os, re
+import json, os, re, tempfile
 
 ROOT = "/path/to/project"
 TARGET = "<TARGET_PATH>"  # relative to ROOT
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".next", "target"}
+TEXT_EXTS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".go", ".json", ".yaml", ".yml", ".md", ".css", ".html", ".sql"}
 results = []
 
 for root, dirs, files in os.walk(os.path.join(ROOT, TARGET)):
+    dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
     for f in files:
+        if os.path.splitext(f)[1].lower() not in TEXT_EXTS:
+            continue
         path = os.path.join(root, f)
         rel = os.path.relpath(path, ROOT)
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         lines = text.split("\n")
         head = "\n".join(lines[:60])
-        # Extract imports
-        imports = re.findall(r"""from\s+['"]([^'"]+)['"]""", text)
-        imports += re.findall(r"""import\s+['"]([^'"]+)['"]""", text)
-        # Extract exports
-        exports = re.findall(r"""export\s+(default\s+)?(const|function|class|let|var)\s+(\w+)""", text)
-        exports = [e[2] for e in exports]
+        # Starter JS/TS extractors; adapt for Python (import/from/def/class), Rust (use/pub), or Go (import/func).
+        imports = re.findall(r"""(?:from|import)\s+['"]([^'"]+)['"]""", text)
+        imports += re.findall(r"""(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)""", text)
+        exports = re.findall(r"""export\s+(?:default\s+)?(?:const|function|class|let|var|type|interface|enum)\s+(\w+)""", text)
         results.append({
             "file": rel,
             "head": head,
@@ -35,18 +38,20 @@ for root, dirs, files in os.walk(os.path.join(ROOT, TARGET)):
             "size": len(text),
         })
 
-json.dump(results, open("/tmp/components_inventory.json", "w"), ensure_ascii=False)
-print(f"Scanned {len(results)} files")
+fd, out_path = tempfile.mkstemp(prefix="arch-scan-", suffix=".json")
+with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    json.dump(results, fh, ensure_ascii=False)
+print(f"Scanned {len(results)} files -> {out_path}")
 ```
 
 ## Pass 2 — Classify from metadata
 
-Iterate over the stored JSON and assign capability + role to each file. Only re-read a file individually when the head + exports are insufficient to classify.
+Iterate over the stored JSON (read from the printed `out_path`) and assign capability + role to each file. Only re-read a file individually when the head + exports are insufficient to classify.
 
 ```python
 import json
 
-results = json.load(open("/tmp/components_inventory.json"))
+results = json.load(open(out_path, encoding="utf-8"))
 for r in results:
     head = r["head"]
     exports = r["exports"]
@@ -70,4 +75,4 @@ Only re-read a file when:
 
 ## Performance
 
-For 196 files, this approach completes in ~2 tool calls (1 for Pass 1, 1 for Pass 2) instead of 196 individual file reads. The JSON file is ~200-500KB for 196 files, well within code-runner limits.
+This replaces N individual file reads with two batch calls regardless of directory size. Remove the temp JSON file after Step 6 completes.

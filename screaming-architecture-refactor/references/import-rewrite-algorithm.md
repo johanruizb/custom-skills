@@ -18,39 +18,35 @@ Used by Step 8 and Step 9 of the screaming-architecture-refactor skill. This is 
 ## Algorithm (pseudocode)
 
 ```
+FILE_EXTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".json", ".css", ".scss", ".svg", ".png"}
+
 function compute_new_import(original_import, importer_path, new_dest):
-    orig_has_ext = os.path.splitext(original_import)[1] != ""
-    
+    # Match real file extensions only; dotted module names like "./user.service" have no extension.
+    orig_has_ext = os.path.splitext(original_import)[1].lower() in FILE_EXTS
+
     for alias, base_dir in ALIAS_MAP:
-        if original_import starts with alias:
-            # alias maps to its base dir from ALIAS_MAP
-            new_rel = new_dest[len(base_dir):]
-            
+        norm_alias = alias.rstrip("/") + "/"
+        norm_base = base_dir.rstrip("/") + "/"
+        if (original_import == alias.rstrip("/") or original_import.startswith(norm_alias)) and new_dest.startswith(norm_base):
+            new_rel = new_dest[len(norm_base):]
             if not orig_has_ext:
-                # Original had no extension — strip it from new path
-                if basename(new_dest) starts with "index.":
-                    # Barrel: drop the index file, keep directory
+                if basename(new_dest).startswith("index."):
                     new_rel = dirname(new_rel)
                 else:
-                    # Regular file: drop extension
                     new_rel = splitext(new_rel)[0]
-            
-            return alias + new_rel
-    
-    # Relative import (starts with .)
+            return alias.rstrip("/") if new_rel == "" else norm_alias + new_rel
+
+    # Relative import (or destination moved outside every alias base_dir)
     imp_dir = dirname(importer_path)
     new_rel = relpath(new_dest, imp_dir)
-    
     if not orig_has_ext:
-        if basename(new_dest) starts with "index.":
+        if basename(new_dest).startswith("index."):
             new_rel = dirname(new_rel)
         else:
             new_rel = splitext(new_rel)[0]
-    
-    if not new_rel starts with ".":
-        new_rel = "./" + new_rel
-    
-    return new_rel
+    if new_rel == "":
+        return "."
+    return new_rel if new_rel.startswith(".") else "./" + new_rel
 ```
 
 ## Barrel Resolution
