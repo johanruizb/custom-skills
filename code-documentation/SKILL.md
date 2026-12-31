@@ -1,6 +1,6 @@
 ---
 name: code-documentation
-description: "Use when the user asks to generate, update, or regenerate inline documentation (docstrings, JSDoc, comments) across a codebase, in incremental or full-regeneration mode. Validates that docs match the code without changing behavior."
+description: "Generate, update, or regenerate inline documentation (docstrings, JSDoc, comments) across a codebase without changing behavior. Triggers: 'documentar', 'mejorar la documentación', 'add docstrings', 'regenerate docs', 'audit inline comments'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -126,6 +126,10 @@ For each file, generate documentation that adds insight. Prioritize what the cod
 - **Design decisions**: non-obvious choices, trade-offs, historical context
 - **Public contracts**: interfaces, extension points, API stability
 
+### Existing comment classification (both modes)
+
+When deciding whether to preserve or remove an existing comment in either incremental or full-regeneration mode, classify it with `references/critical-comment-detection.md` (concrete preserve, remove, and judgment-call examples).
+
 ### Incremental mode rules
 
 - Keep valid documentation unchanged
@@ -143,13 +147,11 @@ For each file, generate documentation that adds insight. Prioritize what the cod
 - Preserve indispensable comments: design decisions, warnings, constraints, non-obvious behavior, historical context, security notes, TODO/FIXME with rationale
 - When unsure whether a comment is indispensable, keep it
 
-When deciding whether to preserve or remove an existing comment, classify it with `references/critical-comment-detection.md`; it carries concrete preserve/remove/judgment-call examples for both modes.
-
 ### Subagent delegation
 
 For large projects (50+ source files), delegate independent modules to subagents:
 
-- Each subagent gets: the module path, the documentation rules (from this skill), the language conventions (from `references/language-conventions.md`), the mode, and the exclusion list.
+- Each subagent gets: the module path, the documentation rules (from this skill), `references/critical-comment-detection.md`, the language conventions (from `references/language-conventions.md`), the mode, and the exclusion list.
 - Each subagent processes one module and returns a summary of changes.
 - The main agent consolidates results and checks for consistency.
 
@@ -158,6 +160,7 @@ Example delegation context:
 Module: src/api/
 Language: TypeScript
 Convention: TSDoc (see references/language-conventions.md#typescript)
+Comment classification: references/critical-comment-detection.md
 Mode: incremental
 Rules: [paste the Documentation generation rules section]
 Exclusions: [paste exclusion list]
@@ -203,23 +206,7 @@ After all modifications:
 
 ## Phase 5: Final Summary
 
-Deliver a report following the structure of `templates/final-report.md`. It must include:
-
-| Category | Details |
-|---|---|
-| Files analyzed | N total, grouped by type |
-| Files modified | N, listed by module |
-| Documentation created | N new docstrings/comments added |
-| Documentation updated | N stale/superficial docs improved |
-| Documentation removed | N value-less comments deleted (mode-dependent) |
-| Critical comments preserved | N, with file references |
-| Files omitted | Listed with reason (generated, vendored, etc.) |
-| Validations executed | Which tools ran, results |
-| Validations not available | Which tools were missing |
-| Errors/warnings | Any issues introduced or found |
-| Recommendations | Follow-up suggestions (e.g., "module X has no tests", "Y has complex logic deserving a design doc") |
-
-If git is available, show `git diff --stat` for a quick overview.
+Deliver a report using `templates/final-report.md` (fill every section, writing "None" for empty sections). Include `git diff --stat` when git is available, and explicitly list every unavailable validator under **Validation Results**.
 
 ## Common Pitfalls
 

@@ -41,9 +41,9 @@ Use this template for Phase 5. Fill in every section. If a section has zero item
 
 | File | Line | Comment (summary) | Why preserved |
 |------|------|--------------------|---------------|
-| `src/api/client.ts:42` | Race condition warning | Documents non-obvious concurrency constraint |
-| `src/auth/session.py:88` | "We tried JWT, reverted because X" | Historical design decision |
-| ... | ... | ... |
+| `src/api/client.ts` | 42 | Race condition warning | Documents non-obvious concurrency constraint |
+| `src/auth/session.py` | 88 | "We tried JWT, reverted because X" | Historical design decision |
+| ... | ... | ... | ... |
 
 ### Validation Results
 

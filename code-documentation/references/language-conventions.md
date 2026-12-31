@@ -104,7 +104,7 @@ function calculateTax(amount, region, exempt = false) {
 
 ## TypeScript
 
-**Format:** TSDoc (similar to JSDoc but with type annotations from TS)
+**Format:** TSDoc (JSDoc-style tags without duplicating TypeScript signature types)
 
 ```typescript
 /**
@@ -166,8 +166,11 @@ public function calculateTax(float $amount, string $region, bool $exempt = false
 ///
 /// # Examples
 /// ```
+/// # fn main() -> Result<(), TaxError> {
 /// let result = calculate_tax(100.0, "US-CA", false)?;
 /// assert_eq!(result.total_tax, 7.25);
+/// # Ok(())
+/// # }
 /// ```
 fn calculate_tax(amount: f64, region: &str, exempt: bool) -> Result<TaxResult, TaxError> {
 ```
@@ -288,7 +291,7 @@ fun calculateTax(amount: Double, region: String, exempt: Boolean = false): TaxRe
 
 1. **Match existing project style.** If the project uses Google-style Python, don't switch to Sphinx.
 2. **Types in signature → don't duplicate in docs.** For TS, Rust, Go with explicit types, describe semantics, not types.
-3. **First line is a summary.** One sentence, imperative mood for Python/Rust, declarative for others.
+3. **First line is a summary.** One sentence: imperative mood by default (matching Python/Rust/JSDoc/TSDoc examples above), or declarative starting with the declaration name in Go (`godoc`).
 4. **Blank line after summary.** Then details.
 5. **Document the why, not the what.** Code shows what; docs explain why and what to watch out for.
 6. **`@since` / version tags:** Only if the project already uses them.

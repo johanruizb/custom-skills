@@ -15,7 +15,7 @@ These comments encode knowledge that cannot be reconstructed from the code. Remo
 ### Why-not comments (explaining what ISN'T done and why)
 ```javascript
 // We intentionally do NOT cache this endpoint because the upstream
-# service has a 2s SLA and caching would mask outages.
+// service has a 2s SLA and caching would mask outages.
 ```
 
 ### Race conditions / concurrency warnings
@@ -69,6 +69,9 @@ These comments encode knowledge that cannot be reconstructed from the code. Remo
 // On Windows, this path uses backslashes. We normalize here because
 // the config file format requires forward slashes regardless of OS.
 ```
+
+### License headers
+Always preserve; these are legal requirements, not documentation.
 
 ## Remove (dispensable comments)
 
@@ -143,9 +146,6 @@ idx = bisect_left(sorted_list, value)
 # TODO(2024-01-15): remove this after migration
 ```
 → If the date has passed and the code still uses the old pattern, the TODO is stale — investigate whether the migration is still planned or was completed and this was forgotten.
-
-### License headers
-→ Always preserve. These are legal requirements, not documentation.
 
 ### Type coercion explanations
 ```javascript
