@@ -9,7 +9,7 @@ license: MIT
 allowed-tools: Bash(git:*), Read, Write, Edit, Glob, Grep
 metadata:
   author: johanruizb, OpenCode
-  version: "2.0.0"
+  version: "2.1.0"
   platforms: [linux, macos, windows]
   hermes:
     tags: [git, commit, conventional-commits, changelog, hooks]
@@ -35,8 +35,8 @@ change outside the intended commit.
    hunks only for pre-existing, mixed, or unexpectedly large changes.
 4. Settle all **Safety stops** before editing any file.
 5. When `changelogMode` is `"unreleased"`, extend the configured changelog (§ Changelog)
-   for user-facing commits. When `mutatingHooks` is `true`, ensure agent-written files
-   end with `\n`.
+   for eligible user-visible changes. When `mutatingHooks` is `true`, ensure
+   agent-written files end with `\n`.
 6. Stage and commit without asking unless a Safety stop applies:
    - **Non-empty index:** treat staged paths as authoritative; `git add --` **only**
      the `.commit/` and changelog edits authored in steps 2 and 5, then
@@ -90,22 +90,41 @@ Active only when `config.json` sets `"changelogMode": "unreleased"` and names
 `"changelog"`. Never create a changelog file, and never edit a `"release-owned"`
 changelog (maintained by release wizards, `.cz.toml`, `release-please`, or `git-cliff`).
 
-- **Which commits earn an entry:** user-facing commits (`feat`, `fix`, `perf`, `revert`,
-  security, removals). Internal commits (`chore`, `docs`, `test`, `ci`, `build`, `style`,
-  internal `refactor`) earn none unless `.commit/conventions.md` overrides this.
-- **Format:** Keep a Changelog 1.1.0 is the baseline (`Added`, `Changed`, `Fixed`,
-  `Removed`, `Security` under `## [Unreleased]`). Read the top of the file first and
-  match its heading levels, bullet style, `changelogLang`, `changelogOrder` (`prepend`
-  vs `append`), and any repo-custom categories.
-- **Anti-duplicate & unclaimed check:** check `## [Unreleased]` before writing — if an
-  entry covering this work already lives in `HEAD` or has uncommitted human edits, do not
-  duplicate it (ask before staging uncommitted human edits).
-- **Append-only:** write one concise user-facing bullet describing behavior change, not
-  commit hashes; leave released sections untouched.
+- **Eligible change:** an entry is earned when someone using the project can observe a
+  difference or must adapt to one — new capability, changed behavior, bug fix,
+  performance, security, removal, deprecation, or any breaking change (always). Judge
+  the user effect, not the type alone: `feat`, `fix`, `perf`, `revert`, and removals
+  default to eligible; `chore`, `docs`, `test`, `ci`, `build`, `style`, and internal
+  `refactor` default to none unless the diff changes user-observable behavior;
+  `.commit/conventions.md` overrides either way.
+- **One bullet per user-visible change:** fold follow-up commits for an unreleased
+  change into its existing bullet; split unrelated changes in one commit into separate
+  bullets; delete the bullet when a revert cancels an unreleased change (a revert of
+  released behavior earns its own entry).
+- **User-impact wording:** state what changed for the user and name the affected
+  feature, command, screen, API, or setting. One line, no conventional prefix, no
+  commit hash unless the file links them. Skip implementation detail and internal
+  process: no counts of findings/tests/issues, no module or file names or
+  "refactor"/"cleanup" unless that name is part of the public surface, no "various
+  improvements" or "misc fixes".
+- **Category:** match the file's categories and order over the baseline. Keep a
+  Changelog 1.1.0 baseline: `Added` (new capability), `Changed` (behavior change in
+  existing capability), `Deprecated` (still works, slated for removal), `Removed`
+  (capability removed), `Fixed` (bug fix), `Security` (vulnerability fix). Put a
+  breaking change under its category and mark it the way the file marks breaking
+  changes; with no precedent, prefix `**Breaking:**`.
+- **Format:** read the top of the file first and copy its heading depth, bullet marker,
+  `changelogLang`, diacritics, tense/voice, issue/PR link style, and `changelogOrder`
+  (`prepend` or `append`) within the category. Write only under the unreleased section;
+  leave released sections untouched.
+- **Anti-duplicate:** check the unreleased section before writing. If a bullet already
+  covers the change (including uncommitted human edits), add nothing; ask before
+  editing or staging human edits.
 
 **Completion criterion:** When `changelogMode` is `"unreleased"` and the change is
-user-facing, one accurate, non-duplicate bullet stands under the right section and is
-staged in the commit; otherwise the changelog stays untouched.
+eligible, each user-visible change has exactly one accurate bullet under the right
+category matching the file's language and format, and it is staged in the commit;
+otherwise the changelog stays untouched.
 
 ## Hook failure recovery
 

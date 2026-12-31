@@ -20,7 +20,7 @@ Fast, autonomous commits built around the Git index and the current task context
 
 Commits the existing staged set as authoritative. When nothing is staged, it stages only the explicit paths changed for the task. It creates one cohesive commit by default and splits only genuinely independent changes.
 
-Repository conventions persist in `.commit/` at the repo root (`config.json` for machine values: `style`, `language`, `diacritics`, `scopes`, `changelogMode`, `changelog`, `changelogLang`, `changelogOrder`, `mutatingHooks`; `conventions.md` strictly for commit, staging, hook, and changelog prose). When `changelogMode` is `"unreleased"`, every user-facing commit (`feat`, `fix`, `perf`, reverts, security) extends the configured changelog before `git commit` runs so the entry rides inside the commit; `"release-owned"` and `"none"` changelogs stay untouched, and the skill never creates a changelog.
+Repository conventions persist in `.commit/` at the repo root (`config.json` for machine values: `style`, `language`, `diacritics`, `scopes`, `changelogMode`, `changelog`, `changelogLang`, `changelogOrder`, `mutatingHooks`; `conventions.md` strictly for commit, staging, hook, and changelog prose). When `changelogMode` is `"unreleased"`, every user-visible change extends the configured changelog before `git commit` runs — one bullet per user-visible change, written as user impact (no internal-process wording, vague batches, or duplicates), in the file's language, categories, and order — so the entry rides inside the commit; `"release-owned"` and `"none"` changelogs stay untouched, and the skill never creates a changelog.
 
 **Structure:**
 

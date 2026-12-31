@@ -14,7 +14,7 @@ Inspect the repository root (`git rev-parse --show-toplevel`) directly without r
 2. **Changelog and release ownership:**
    - Scan the repo root (`ls` or targeted `Glob` for `CHANGELOG*`, `CHANGES*`, `HISTORY*`) and check for release automation (`.release/`, `scripts/release-wizard.sh`, `.cz.toml`, `cliff.toml`, `.release-please*`, `.releaserc*`, `AGENTS.md` release notes).
    - Pick `changelogMode`:
-     - `"unreleased"` — a root changelog exists and collects per-commit bullets under `## [Unreleased]` (or another unreleased section). Set `"changelog"` to that relative path, `"changelogLang"` (`"en"` / `"es"`), and `"changelogOrder"` (`"prepend"` if newest bullets sit at the top of a category, else `"append"`).
+     - `"unreleased"` — a root changelog exists and collects per-change bullets under `## [Unreleased]` (or another unreleased section). Set `"changelog"` to that relative path, `"changelogLang"` (`"en"` / `"es"`), and `"changelogOrder"` (`"prepend"` if newest bullets sit at the top of a category, else `"append"`).
      - `"release-owned"` — a changelog exists **and** is frozen, generated, or cut exclusively by release tooling or PR titles. **Omit `"changelog"`** so automated readers and commits never edit it. Record the owning tool/reason in `conventions.md`.
      - `"none"` — no changelog file exists (this skill never creates one). **Omit `"changelog"`**.
 3. **Hooks and git environment:**
