@@ -104,8 +104,13 @@
       "description": "All findings from the audit",
       "items": {
         "type": "object",
-        "required": ["id", "title", "category", "severity", "priority", "confidence", "status", "module", "file", "lines", "description", "evidence", "reasoning", "impact", "recommendation", "fix_risk", "tests_needed", "dependencies", "detected_by"]
+        "required": ["id", "title", "category", "severity", "priority", "confidence", "status", "module", "file", "lines", "description", "evidence", "reasoning", "impact", "recommendation", "fix_risk", "tests_needed", "dependencies", "source", "detected_by"]
       }
+    },
+    "ux_observations": {
+      "type": "array",
+      "description": "Optional spec-faithful UX observations excluded from defect counts",
+      "items": {"type": "string"}
     },
     "fixes_applied": {
       "type": "array",
@@ -147,7 +152,7 @@
     },
     "phase": {
       "type": "string",
-      "enum": ["discovery", "planning", "research", "audit", "consolidation", "report", "fixing", "validation", "done"],
+      "enum": ["adapter", "discovery", "planning", "research", "audit", "consolidation", "report", "selection", "fixing", "validation", "done"],
       "description": "Current phase for resumption"
     }
   }

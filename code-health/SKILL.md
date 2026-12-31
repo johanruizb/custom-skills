@@ -1,6 +1,6 @@
 ---
 name: code-health
-description: "Use when the user wants a deep audit or cleanup of an entire codebase: performance, bugs, security, duplication, dead code, unnecessary abstractions, or complexity. Analyzes all source code (not just diffs), discovers available tools at runtime, adapts to any harness, and optionally applies selected fixes with validation."
+description: "Deep audit and cleanup of an entire codebase (not just diffs): bugs, security, performance, duplication, dead code, unnecessary abstractions, and complexity. Discovers tools at runtime and optionally applies validated fixes."
 license: MIT
 metadata:
   author: johanruizb, OpenCode

@@ -6,13 +6,13 @@ Finds near-duplicate code blocks (normalized) across files, helping identify
 copy-paste duplication that a human should review.
 
 Usage:
-    python detect-duplicates.py <root_dir> [--min-lines N] [--exclude PATTERN ...]
+    python3 detect-duplicates.py <root_dir> [--min-lines N] [--exclude PATTERN ...] [--json]
 
 Options:
-    --min-lines N      Minimum block size to consider (default: 5)
-    --exclude PATTERN   Glob pattern to exclude (can be repeated)
-                       Default excludes: node_modules, .git, __pycache__, .venv,
-                       venv, dist, build, migrations, vendor, *.min.js, *.map
+    --min-lines N       Minimum block size to consider (default: 5)
+    --exclude PATTERN   Exact name or glob pattern to exclude (repeatable)
+                        See DEFAULT_EXCLUDES and FILE_EXCLUDES below.
+    --json              Emit JSON output (top 50 groups) instead of text
 
 Output:
     Prints groups of near-duplicate blocks with file:line references.
@@ -59,7 +59,7 @@ def should_exclude(path: Path, exclude_patterns: set) -> bool:
                 import fnmatch
                 if fnmatch.fnmatch(part, pattern):
                     return True
-            elif part == pattern or part.startswith(pattern):
+            elif part == pattern:
                 return True
     
     # Check file name patterns
@@ -72,7 +72,7 @@ def should_exclude(path: Path, exclude_patterns: set) -> bool:
 
 
 def normalize_block(text: str) -> str:
-    """Normalize a code block for comparison: strip whitespace, lowercase keywords."""
+    """Normalize a code block: strip comments/blanks, collapse whitespace, mask literals."""
     # Remove comments (Python, JS, etc.)
     text = re.sub(r'#.*$', '', text, flags=re.MULTILINE)
     text = re.sub(r'//.*$', '', text, flags=re.MULTILINE)
@@ -84,8 +84,7 @@ def normalize_block(text: str) -> str:
     # Normalize whitespace within lines
     lines = [re.sub(r'\s+', ' ', l) for l in lines]
     
-    # Normalize variable names to placeholders (heuristic)
-    # This helps find blocks that are structurally identical but use different names
+    # Replace string and numeric literals so structurally identical blocks match
     normalized = []
     for line in lines:
         # Replace string literals with <str>
@@ -156,7 +155,7 @@ def find_duplicates(root: Path, min_lines: int, exclude_patterns: set) -> list:
     duplicates = []
     for block_hash, occurrences in block_map.items():
         if len(occurrences) > 1:
-            # Check if occurrences are in different files (cross-file duplication)
+            # Keep cross-file duplicates and blocks repeated 3+ times in one file
             files = set(occ['file'] for occ in occurrences)
             if len(files) > 1 or len(occurrences) > 2:
                 duplicates.append({
@@ -200,8 +199,7 @@ def main():
         print("No duplicate blocks found (with the given parameters).")
         return
     
-    # Deduplicate overlapping blocks (a block at line 5 and line 6 are likely the same duplication)
-    # Group by file pairs
+    # Drop groups whose exact (file, line) set is a subset of an already-kept group
     seen_groups = set()
     unique_dupes = []
     for dup in duplicates:
@@ -237,7 +235,7 @@ def main():
                 print(f"  {occ['file']}:{occ['line']}")
             # Show preview of first occurrence
             preview = dup['occurrences'][0]['text'][:200]
-            print(f"  Preview:\n    {preview[:200]}\n")
+            print(f"  Preview:\n    {preview}\n")
         
         if len(unique_dupes) > 30:
             print(f"... and {len(unique_dupes) - 30} more groups (use --json for full output)")

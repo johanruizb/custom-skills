@@ -384,4 +384,3 @@ Consistency rules:
 1. Per module: run the checklists for each selected area during Phase 5, plus matching stack packs from `references/stacks/` when detected in Phase 2.
 2. Every item produces a finding in the `finding-schema.md` format: file:line evidence, code snippet, confidence label.
 3. Cross-module pass after per-module analysis: run duplication, dead code, inconsistent patterns, Web/UI interactive states (when UI exists), and Contract & End-to-End Flow tracing across process/module boundaries.
-4. Checklist style: a bold pattern followed by `:` states the check; keep that shape.

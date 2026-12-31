@@ -6,7 +6,7 @@ Reads an audit state JSON file and produces a self-contained, navigable,
 filterable HTML report.
 
 Usage:
-    python generate-html-report.py --state .code-health-state.json --output /tmp/audit-report.html
+    python3 generate-html-report.py --state .code-health-state.json --output /tmp/audit-report.html
 """
 
 import argparse
@@ -34,6 +34,11 @@ CATEGORY_LABELS = {
     "performance": "Performance",
     "bugs": "Bugs",
     "security": "Security",
+    "duplication": "Duplication",
+    "abstract-cruft": "Abstract Cruft",
+    "dead-code": "Dead Code",
+    "inconsistency": "Inconsistency",
+    "complex-flow": "Complex Flow",
 }
 
 
@@ -48,13 +53,6 @@ def escape_html(text: str | None) -> str:
         .replace('"', "&quot;")
         .replace("'", "&#x27;")
     )
-
-
-def escape_js(text: str) -> str:
-    """Escape for JavaScript string context."""
-    if not text:
-        return ""
-    return escape_html(text).replace("\n", "\\n").replace("`", "\\`")
 
 
 def generate_stats(findings: list) -> dict:
@@ -135,8 +133,8 @@ def render_finding_card(f: dict, index: int) -> str:
         detected_html = f'<div class="mt-1 text-sm text-gray-600"><strong>Detected by:</strong> {detected_by}</div>'
 
     return f"""
-    <div data-finding data-category="{category}" data-severity="{severity}"
-         data-confidence="{confidence}" data-module="{module}" data-status="{status}"
+    <div data-finding data-category="{escape_html(category)}" data-severity="{escape_html(severity)}"
+         data-confidence="{escape_html(confidence)}" data-module="{module}" data-status="{escape_html(status)}"
          id="{fid}"
          class="finding-card mb-6 p-5 bg-white rounded-lg shadow border border-gray-200">
       <div class="flex items-center justify-between flex-wrap gap-2">
@@ -281,7 +279,12 @@ def generate_html(state: dict, output_path: str) -> str:
     # Sources
     src_html = ""
     if sources:
-        src_items = "".join(f"<li><a href='{escape_html(s)}' class='text-blue-600 hover:underline' target='_blank'>{escape_html(s)}</a></li>" for s in sources)
+        src_items = "".join(
+            f"<li><a href='{escape_html(s)}' class='text-blue-600 hover:underline' target='_blank' rel='noopener noreferrer'>{escape_html(s)}</a></li>"
+            if isinstance(s, str) and s.startswith(("http://", "https://"))
+            else f"<li>{escape_html(str(s))}</li>"
+            for s in sources
+        )
         src_html = f"""
         <div class="mb-6">
           <h2 class="text-lg font-bold mb-2">Sources Consulted</h2>
@@ -337,7 +340,7 @@ def generate_html(state: dict, output_path: str) -> str:
     .max-w-5xl {{ max-width: 64rem; margin: 0 auto; }}
     .flex {{ display: flex; }} .grid {{ display: grid; }} .inline-block {{ display: inline-block; }}
     .flex-1 {{ flex: 1 1 0%; }} .flex-wrap {{ flex-wrap: wrap; }} .items-center {{ align-items: center; }} .justify-between {{ justify-content: space-between; }}
-    .grid-cols-3 {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+    .grid-cols-4 {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
     .gap-2 {{ gap: .5rem; }} .gap-3 {{ gap: .75rem; }} .gap-4 {{ gap: 1rem; }}
     .p-3 {{ padding: .75rem; }} .p-4 {{ padding: 1rem; }} .p-5 {{ padding: 1.25rem; }} .p-6 {{ padding: 1.5rem; }}
     .px-2 {{ padding: 0 .5rem; }} .px-3 {{ padding: 0 .75rem; }} .py-1 {{ padding: .25rem 0; }}
@@ -380,7 +383,8 @@ def generate_html(state: dict, output_path: str) -> str:
         {stats["by_severity"].get("critical", 0)} critical,
         {stats["by_severity"].get("high", 0)} high,
         {stats["by_severity"].get("medium", 0)} medium,
-        {stats["by_severity"].get("low", 0)} low.
+        {stats["by_severity"].get("low", 0)} low,
+        {stats["by_severity"].get("info", 0)} info.
         {stats["by_confidence"].get("confirmed", 0)} confirmed,
         {stats["by_confidence"].get("probable", 0)} probable,
         {stats["by_confidence"].get("hypothesis", 0)} hypothesis.
@@ -391,7 +395,7 @@ def generate_html(state: dict, output_path: str) -> str:
     <!-- Stats Dashboard -->
     <div class="mb-6">
       <h2 class="text-lg font-bold mb-3">Statistics</h2>
-      <div class="grid grid-cols-3 gap-4 mb-4">{cat_cards}</div>
+      <div class="grid grid-cols-4 gap-4 mb-4">{cat_cards}</div>
       <div class="bg-white p-4 rounded-lg shadow">
         <h3 class="text-sm font-bold mb-2">By Severity</h3>
         {sev_bars}
@@ -407,9 +411,7 @@ def generate_html(state: dict, output_path: str) -> str:
         <span class="font-bold text-sm">Filter:</span>
         <select id="f-category" class="text-sm border rounded px-2 py-1">
           <option value="all">All Categories</option>
-          <option value="performance">Performance</option>
-          <option value="bugs">Bugs</option>
-          <option value="security">Security</option>
+          {"".join(f'<option value="{cat}">{label}</option>' for cat, label in CATEGORY_LABELS.items())}
         </select>
         <select id="f-severity" class="text-sm border rounded px-2 py-1">
           <option value="all">All Severities</option>
@@ -436,7 +438,7 @@ def generate_html(state: dict, output_path: str) -> str:
           <option value="wontfix">Won't Fix</option>
           <option value="skipped">Skipped</option>
         </select>
-        <input type="text" id="f-search" placeholder="Search..." class="text-sm border rounded px-2 py-1 flex-1 min-w-[150px]" oninput="applyFilters()">
+        <input type="text" id="f-search" placeholder="Search..." class="text-sm border rounded px-2 py-1 flex-1 min-w-[150px]">
         <button onclick="resetFilters()" class="text-sm px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">Reset</button>
       </div>
       <div id="filter-count" class="text-xs text-gray-500 mt-2">Showing all {len(findings)} findings</div>

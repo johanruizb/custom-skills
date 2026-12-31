@@ -7,7 +7,7 @@ Load this pack only when Phase 2 detects Django or Django REST Framework. Apply 
 - [ ] **`transaction.rollback()` inside `with transaction.atomic()`**: search for `transaction.rollback()` in `except` blocks that follow `with transaction.atomic():`. The atomic context manager handles rollback automatically on exception; calling `rollback()` explicitly is a no-op (Django 4+) or raises `TransactionManagementError`. Remove the explicit rollback calls.
 - [ ] **`== None` / `!= None` instead of `is None` / `is not None`**: search for `== None` and `!= None` across all Python files. PEP 8 mandates `is None` for identity checks. `== None` can trigger `__eq__` on model objects (causing unexpected DB queries) or return false positives if `__eq__` is overridden. Especially dangerous on deferred FK fields.
 - [ ] **`datetime.now()` instead of `timezone.now()`**: search for `datetime.now()` in views, services, and utils. With `USE_TZ=True`, `datetime.now()` returns a naive datetime. Comparing naive with aware datetimes raises TypeError. Saving naive datetimes to DateTimeField causes Django to issue warnings and may silently interpret as UTC.
-- [ ] **`strftime("%B")` for month name comparison**: search for `strftime("%B")` or `strftime("%b")` used with hardcoded month name lists. `%B` returns the month name in the server's locale, which may not match the hardcoded list (e.g., 'January' vs 'enero'). Use integer month (`.month`, 1-12) instead.
+- [ ] **`strftime("%B")` for month name comparison**: search for `strftime("%B")` or `strftime("%b")` used with hardcoded month name lists. `%B` returns the month name in the server's locale, which may not match hardcoded strings (e.g., English vs non-English month names). Use integer month (`.month`, 1-12) instead.
 - [ ] **`.get(id=...)` without exception handling**: search for `.get(id=...)` or `.get(pk=...)` outside try/except blocks. In Django, a missing object raises `Model.DoesNotExist` (500 error). In multi-tenant apps, also check that the query is scoped to the tenant.
 - [ ] **`.filter().first()` without None check**: search for `.filter(...).first()` followed by immediate attribute access (`.id`, `.name`, etc.) without a None guard. `.first()` returns None when no match exists; `None.id` raises AttributeError.
 - [ ] **`data.pop("key")` without default**: search for `.pop("key")` (no second argument) on request data or dicts from user input. If the key is missing, raises KeyError. Use `.pop("key", None)` or `.get("key")` instead.
@@ -25,7 +25,6 @@ Load this pack only when Phase 2 detects Django or Django REST Framework. Apply 
 - [ ] **`.save()` without `update_fields` after initial save**: search for patterns where an object is saved, then a field is modified and saved again without `update_fields`. The second save writes all columns, potentially triggering signal handlers and storage backends unnecessarily. Use `save(update_fields=['field1', 'field2'])`.
 - [ ] **N+1 query via re-fetch in serializer.data loop**: search for `for item in serializer.data:` followed by `.objects.get(id=item["id"])` or similar. The queryset instances are already available; iterate the queryset directly instead of re-fetching by ID.
 - [ ] **`get_object_or_404` without tenant scoping**: search for `get_object_or_404(Model, id=...)` in multi-tenant apps. Every object fetch by user-supplied id must also filter by the tenant FK.
-- [ ] **`datetime.now()` vs locale and boundary handling**: see the Edge Cases section; date boundary and locale issues apply to any ORM-backed request path.
 
 ## Security (multi-tenant focus)
 
@@ -36,8 +35,7 @@ Load this pack only when Phase 2 detects Django or Django REST Framework. Apply 
 - [ ] **Rate limiting disabled or empty**: check `DEFAULT_THROTTLE_CLASSES` and `DEFAULT_THROTTLE_RATES` in DRF settings. Empty lists = no rate limiting on any endpoint.
 - [ ] **Predictable password generation from PII**: check `create_user()` / `set_password()` calls where password is derived from phone, birth date, document number, or other PII fields.
 - [ ] **Captcha bypass gated to `settings.DEBUG`**: check if a captcha/bot-protection check is skipped when `DEBUG=True`. This disables the protection in any deployment with DEBUG=True.
-- [ ] **Inactive apps still routed in `urls.py`**: check if apps removed from `INSTALLED_APPS` still have `include()` entries in the root URL configuration. Unmaintained views may have weaker security.
-- [ ] **SSRF via dynamic proxy fetching**: check for `requests.get()` calls that fetch proxy lists from public APIs (proxyscrape, etc.) and route server-side requests through them. Also check for user-controlled URLs in `requests`/`urllib` calls.
+- [ ] **SSRF via user-controlled URLs or dynamic proxy fetching**: check for `requests`/`urllib` calls fetching user-supplied URLs or external proxy lists without allowlist/validation.
 - [ ] **`.values()` without field arguments**: returns all model columns as dicts, equivalent to `fields='__all__'` at runtime. Check for bare `.values()` on financial or PII-bearing models.
 - [ ] **WebSocket accept-before-auth**: check if `await self.accept()` is called before authentication in Channels consumers. Unauthenticated connections can be held open (DoS vector).
 - [ ] **JWT access token not checked against blacklist for WebSocket**: SimpleJWT's `AccessToken()` validates signature/expiry but not blacklist. Check if WS auth path verifies token against blacklist or checks user active status.
@@ -45,6 +43,6 @@ Load this pack only when Phase 2 detects Django or Django REST Framework. Apply 
 - [ ] **CORS regex allowing any subdomain**: check `CORS_ALLOWED_ORIGIN_REGEXES` for patterns like `r'^https://[\\w-]+\\.example\\.com$'` that trust any subdomain without validation against a database.
 - [ ] **Stale settings files in repo**: check for `settings.py.old`, `settings_local.py`, or other backup config files that may contain outdated or insecure configuration.
 - [ ] **`AllowAny` public endpoints returning full model serializers**: check every `permission_classes = [AllowAny]` view for what data it returns. Public endpoints should return minimal public fields only.
-- [ ] **`AllowAny` logout endpoint**: verify it doesn't require a valid token (user may have expired token at logout time). Acceptable pattern.
+- [ ] **Logout endpoint auth behavior (verify, do not auto-flag)**: confirm logout tolerates an expired access token when clearing cookies/sessions (often an intentional `AllowAny` pattern).
 - [ ] **`AllowAny` subdomain/tenant existence check**: check if a public endpoint reveals whether a subdomain exists (enumeration risk). Low severity but worth noting.
 - [ ] **Username/email enumeration in login**: check if login endpoint has separate code paths for "user exists" vs "user does not exist" (different DB queries, different response timing, different status codes).

@@ -45,7 +45,7 @@ Hermes exposes: browser tools, terminal, web_search, web_extract, read_file, wri
 | `user_ask` | `clarify` | Multiple choice (up to 4 options) or open-ended |
 | `subagent_spawn` | `delegate_task` | Up to 3 concurrent. Pass `tasks` array for batch. Leaf agents can't delegate further. |
 | `task_manage` | `todo` | Task list with status tracking |
-| `state_persist` | `write_file` to `.code-health-state.json` | Write state to a JSON file in the repo root or temp |
+| `state_persist` | `write_file` to `.code-health-state.json` | Write state to `.code-health-state.json` at the repo root |
 | `html_open` | `terminal` (e.g., `terminal(command='xdg-open /tmp/report.html')`) | Open via shell |
 
 ### Hermes-Specific Instructions
@@ -60,25 +60,7 @@ Hermes exposes: browser tools, terminal, web_search, web_extract, read_file, wri
 
 ### Hermes User Interaction Patterns
 
-```
-# Area selection
-clarify(
-  question="Which areas should the audit cover?",
-  choices=["All (performance, bugs, security)", "Performance only", "Bugs only", "Security only"]
-)
-
-# Fix selection (after report)
-clarify(
-  question="Which findings should I fix?",
-  choices=["All safe fixes (confirmed, low risk)", "All critical + high severity", "Let me pick by ID", "Audit only — no fixes"]
-)
-
-# Plan confirmation
-clarify(
-  question="Review the audit plan. Proceed?",
-  choices=["Yes, proceed as planned", "Adjust scope", "Adjust areas"]
-)
-```
+Always emit the exact question, header, options, order, and selection mode from `references/user-questions.md`. Because `clarify` caps selectable choices at 4, present entries with >4 options (such as `plan_confirmation` with 5 or `fix_selection` with 9) as an exact numbered list in conversation and require a canonical value; never merge or omit catalog options.
 
 ---
 
@@ -117,18 +99,7 @@ Claude Code exposes: Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch, T
 
 ### Claude Code User Interaction Patterns
 
-```
-# Area selection via AskUserQuestion
-AskUserQuestion(
-  question="Which areas should the audit cover?",
-  options=[
-    {label: "All", description: "Performance, bugs, and security", value: "all"},
-    {label: "Performance", description: "Performance only", value: "performance"},
-    {label: "Bugs", description: "Bugs only", value: "bugs"},
-    {label: "Security", description: "Security only", value: "security"}
-  ]
-)
-```
+Pass the exact entry from `references/user-questions.md` (question text, header, option values/labels/descriptions, order, and `multiSelect`) verbatim into `AskUserQuestion` — never merge options (e.g., no synthetic `"All"` choice on `focus_areas`) or omit catalog items such as `simplification`.
 
 ---
 

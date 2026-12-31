@@ -4,56 +4,48 @@ Load this pack only when Phase 2 detects a React SPA. Apply alongside the univer
 
 ## Performance
 
-- [ ] **Heavy library statically imported when only used on one page**: check for `three.js`, `framer-motion`, `react-helmet`, `qrcode`, `react-signature-canvas`, `jspdf`, `html-to-image`, `html5-qrcode` in static imports. Each should be lazy-loaded via `React.lazy()` or dynamic `import()` if only used on a single route or behind a user action.
-- [ ] **Barrel imports from MUI**: search for `from "@mui/material"` (barrel). Each barrel import prevents tree-shaking. Should be `from "@mui/material/Button"` etc. Check project ESLint config for `no-restricted-imports` rule.
-- [ ] **`key={index}` in list renders**: search for `key={index}` in `.map()` calls. Array index as key causes React to reuse DOM nodes incorrectly on reorder/insert/delete. Should use stable unique IDs from data.
-- [ ] **`useEffect` missing dependency array or suppressed `exhaustive-deps`**: search for `eslint-disable.*exhaustive-deps`. Each suppression is a potential stale closure or missing re-run. Review each: mount-only effects should use a `useMount` hook; effects with intentionally omitted deps need a comment.
-- [ ] **No `AbortController` in async `useEffect`**: search for `useEffect` with `async` or `.then()` inside. Without `AbortController`, in-flight requests continue after unmount, causing setState-after-unmount warnings and potential race conditions where stale responses overwrite fresh data.
-- [ ] **`manualChunks` not wired into Vite/Rollup config**: check if a `manualChunks.js` helper exists but `vite.config.js` has no `build.rollupOptions.output.manualChunks`. Dead code or suboptimal chunking.
-- [ ] **Large components exceeding project line limit**: check for files >500 lines (or project's stated limit). Large components have more re-render surface, harder to `React.memo`, and often contain inline object/array literals recreated every render.
-- [ ] **`framer-motion` used for simple CSS transitions**: check if `framer-motion` is imported in 10+ files for simple fade/slide animations that could use CSS transitions or MUI `Fade`/`Grow`/`Slide` components instead.
-- [ ] **`react-helmet` in bootstrap entry point**: check `main.jsx` or entry file for `import { Helmet } from "react-helmet"`. This forces the library into the initial bundle. Defer to a component inside the app tree.
-- [ ] **`useState` for server data instead of SWR/React Query**: check if components use `useState` + `useEffect` for API data instead of a caching library. SWR/React Query provide deduplication, caching, revalidation, and cancellation.
-- [ ] **Missing `React.memo` on frequently re-rendered list items**: check if list item components (inside `.map()`) are wrapped in `React.memo`. Without it, every parent re-render re-renders all list items.
-- [ ] **Inline function/object/array literals in JSX props**: search for patterns like `onClick={() => ...}` or `style={{...}}` or `options={[...]}` inside render. These create new references every render, defeating `React.memo` and `PureComponent`.
-- [ ] **Missing code splitting on route level**: check if route components use `React.lazy()` + `Suspense`. Without it, all page code is in the initial bundle.
-- [ ] **`<img>` tags without lazy loading**: search for `<img` without `loading="lazy"`. Images above the fold should use native lazy loading.
-- [ ] **Large static data arrays defined inside component body**: check for `const options = [...]` or `const config = {...}` inside the component function. These are recreated every render. Extract outside the component or use `useMemo`.
-- [ ] **Missing `useCallback` on callbacks passed to child `React.memo` components**: search for callbacks defined inline in render that are passed to memoized children. Without `useCallback`, the child receives a new reference every render and `memo` is defeated.
+- [ ] **Heavy library statically imported when only used on one page**: check for 3D, charting, PDF, QR, canvas, or animation libraries imported statically when used on only one route or behind a user action. Lazy-load them via `React.lazy()` or dynamic `import()`.
+- [ ] **Barrel imports from UI/icon libraries**: search for top-level barrel imports (e.g., `from "@mui/material"` or icon packs) when the bundler does not tree-shake them cleanly; prefer subpath imports and check ESLint `no-restricted-imports`.
+- [ ] **`key={index}` in list renders**: search for `key={index}` in `.map()` calls on reorderable/filterable lists. Array index keys cause stale DOM/component state on reorder, insert, or delete; use stable unique IDs.
+- [ ] **`useEffect` missing dependency array or suppressed `exhaustive-deps`**: search for `eslint-disable.*exhaustive-deps`. Each suppression risks a stale closure or missed re-run; verify intentional omissions have a rationale comment.
+- [ ] **No `AbortController` in async `useEffect`**: search for `useEffect` with `async` or `.then()` inside. Without cancellation, in-flight requests can cause race conditions where stale responses overwrite fresh data.
+- [ ] **Unwired chunk-splitting config**: check whether custom chunking helpers exist without being wired into `vite.config.*` / bundler config.
+- [ ] **Oversized components**: check for components exceeding the project's line limit (often >500 lines), which widen re-render surface and accumulate inline prop allocations.
+- [ ] **JS animation library used for simple CSS transitions**: check if a heavy animation package is imported across many files for simple fade/slide effects CSS transitions can handle.
+- [ ] **Non-critical libraries imported in the entry file**: check `main.*` / bootstrap files for page-scoped libraries that inflate the initial bundle.
+- [ ] **`useState` for server data instead of SWR/React Query**: check if components fetch API data via manual `useState` + `useEffect` without caching, deduplication, or cancellation.
+- [ ] **Missing `React.memo` on proven-hot list items**: check large list item components inside `.map()` where parent state updates frequently.
+- [ ] **Inline function/object/array literals in props to memoized children**: search for `onClick={() => ...}`, `style={{...}}`, or `options={[...]}` passed into `React.memo` / `PureComponent` children (breaks memoization).
+- [ ] **Missing route-level code splitting**: check whether route components use `React.lazy()` + `Suspense` (or framework dynamic routes).
+- [ ] **Offscreen `<img>` tags missing `loading="lazy"` (and eager LCP)**: search for `<img` tags. Use `loading="lazy"` on **below-the-fold/offscreen** images only; keep **above-the-fold / LCP** images eager (with `fetchpriority="high"` or preload).
+- [ ] **Large static data arrays defined inside component body**: extract invariant option/config arrays outside the component (or `useMemo` when derived).
+- [ ] **Missing `useCallback` on callbacks passed to memoized children**: stabilize callbacks passed to `React.memo` children.
 
 ## Bugs
 
-- [ ] **`window.location` used for in-app route checks instead of `useLocation()`**: search for `window.location.pathname` or `window.location.href` used for route detection. In SPAs, `useLocation()` from react-router is reactive; `window.location` is not and causes stale checks after SPA navigation.
-- [ ] **Loose equality (`==`) instead of strict (`===`)**: search for `==` in comparisons. Type coercion can cause unexpected matches (e.g., `"1" == 1`, `[1] == 1`). Check especially in route path comparisons and ID comparisons.
-- [ ] **`JSON.parse(localStorage.getItem(...))` without try/catch**: search for `JSON.parse(localStorage`. Corrupted localStorage data throws an uncaught `SyntaxError`. Wrap in try/catch with a default value.
-- [ ] **`parseInt()` without radix parameter**: search for `parseInt(` without `, 10)` or `, 2)` etc. While modern browsers default to base 10, legacy environments may interpret leading zeros as octal.
-- [ ] **`useEffect` cleanup resets state that should persist**: check if cleanup functions reset auth state, form data, or other persistent state. Cleanup should cancel in-flight requests, not reset derived state.
-- [ ] **`useEffect` with missing middle-case branches**: check effects with `if/if` (not `if/else if/else`) that don't cover all possible values of their dependency. Missing branches leave state unchanged from the previous value.
-- [ ] **Mutable default parameters**: search for `function f(x = {})` or `function f(x = [])`. In JavaScript, default parameters are re-evaluated each call (unlike Python), but the pattern is still a code smell for confusion.
-- [ ] **`dangerouslySetInnerHTML` or `innerHTML` with external data**: search for `innerHTML` and `dangerouslySetInnerHTML`. Even if the result is only read back (e.g., `div.innerHTML = text; return div.textContent`), the innerHTML assignment can trigger side effects with crafted payloads.
-- [ ] **`window.location.assign()` or `window.location.replace()` for SPA navigation**: search for `window.location.assign(` and `window.location.replace(`. In SPAs, use `useNavigate()` from react-router. Full page reloads lose app state.
-- [ ] **`target="_blank"` links without `rel="noopener noreferrer"`**: search for `target="_blank"` without `rel="noopener noreferrer"` on `<a>` tags. Reverse tabnabbing vulnerability.
-- [ ] **`key={index}` in list renders causing stale state**: search for `key={index}` in `.map()` calls. When items are deleted from the middle, the last item's component gets the key of the deleted one, potentially showing stale state (e.g., checked checkboxes, expanded accordions).
-- [ ] **Race condition: async effect without cancellation**: search for `useEffect` with `async` or `.then()` inside and no `AbortController`. If the component unmounts or deps change before the async call completes, the callback may set state on an unmounted component or overwrite newer data with stale results.
-- [ ] **`useState` for derived data**: check if `useState` is used for values that can be computed from props or other state. This causes sync bugs when the source data changes but the derived state isn't updated.
-- [ ] **Missing `useEffect` cleanup for subscriptions**: search for `addEventListener`, `setInterval`, `setTimeout`, `Observable.subscribe`, or WebSocket in `useEffect` without corresponding cleanup (`removeEventListener`, `clearInterval`, `clearTimeout`, `unsubscribe`, `close`).
-- [ ] **`encodeURIComponent` mismatch with `window.location.pathname`**: `window.location.pathname` returns the URL-encoded path. Comparing it with a string that was `encodeURIComponent`'d may fail if the browser decodes the pathname. Use `useLocation().pathname` from react-router (decoded).
-- [ ] **Hardcoded route strings instead of route constants**: search for `=== "/path"` or `=== "/path/"` in route checks. If routes change, all hardcoded checks break. Use route constants or `useMatch()`.
+- [ ] **`window.location` used for in-app route checks instead of router hooks**: search for `window.location.pathname` or `window.location.href` used for reactive route detection in SPAs (e.g., use `useLocation()` in react-router).
+- [ ] **Loose equality (`==`) instead of strict (`===`)**: search for `==` in comparisons, especially route paths and IDs.
+- [ ] **`JSON.parse(localStorage.getItem(...))` without try/catch**: corrupted or tampered storage throws an uncaught `SyntaxError`; wrap in try/catch with a fallback.
+- [ ] **`parseInt()` without radix parameter**: pass explicit radix (e.g., `, 10`).
+- [ ] **`useEffect` cleanup resets state that should persist**: verify cleanups cancel subscriptions/requests rather than wiping unrelated persistent state.
+- [ ] **`useEffect` with missing middle-case branches**: check `if/if` chains that leave stale values when a dependency transitions between cases.
+- [ ] **`dangerouslySetInnerHTML` or `innerHTML` with external/API data**: even read-only parsing via `innerHTML` can execute payloads (e.g., `<img onerror>`). Use `textContent`/`document.createTextNode()` or a sanitizer.
+- [ ] **`window.location.assign()` / `replace()` for SPA navigation**: causes full reloads that drop client state; use the router's navigate hook.
+- [ ] **`target="_blank"` links without `rel="noopener noreferrer"` (and `window.open` without `noopener,noreferrer`)**: reverse tabnabbing risk.
+- [ ] **`useState` for derived data**: compute values from props/state instead of mirroring them in state.
+- [ ] **Missing `useEffect` cleanup for subscriptions**: verify `addEventListener`, timers, observables, and WebSockets clean up on unmount.
+- [ ] **`encodeURIComponent` mismatch with `window.location.pathname`**: browser-decoded pathnames can diverge from encoded strings; use the router's decoded pathname.
+- [ ] **Hardcoded route strings instead of route constants/matchers**: use shared route constants or router matcher helpers.
 
 ## Security
 
-- [ ] **JWT tokens in localStorage via Redux Persist**: check if `redux-persist` stores the session reducer (containing `token` and `refreshToken`) in `localStorage`. Any XSS vulnerability gives the attacker full access to long-lived refresh tokens. Prefer httpOnly cookies for refresh tokens, in-memory for access tokens.
-- [ ] **WebSocket sends token in message payload**: check if `ws.send(JSON.stringify({ type: "auth", token }))` is used on WebSocket open. The token is visible in message payloads (server logs, ws:// dev traffic). Prefer `Sec-WebSocket-Protocol` header or query parameter on `wss://` URL.
-- [ ] **`innerHTML` or `dangerouslySetInnerHTML` with external/API data**: search for `innerHTML` and `dangerouslySetInnerHTML`. Even if the result is only read back as text, the innerHTML assignment can trigger side effects (e.g., `<img onerror>` handlers). Use `document.createTextNode()` or a textarea-based entity decoder.
-- [ ] **`window.open()` without `noopener,noreferrer` for external URLs**: search for `window.open(url, "_blank")` without third argument. The opened page can access `window.opener` and redirect the parent page (reverse tabnabbing).
-- [ ] **`target="_blank"` links without `rel="noopener noreferrer"`**: search for `target="_blank"` on `<a>` tags without `rel="noopener noreferrer"`. Same reverse tabnabbing risk as `window.open()`.
-- [ ] **Google Maps / third-party API keys in client-side code**: check for `useJsApiLoader({ googleMapsApiKey: ... })` or similar. While unavoidable for some JS APIs, ensure keys are restricted by HTTP referrer in the provider's console. Prefer backend proxy for sensitive operations (geocoding, etc.).
-- [ ] **Sensitive data in URL parameters**: search for `?token=`, `?key=`, `?secret=`, `?api_key=` in client-side code. URL parameters are logged by proxies, CDNs, and analytics services.
-- [ ] **`console.error` with full error details in production**: check if Vite/Rollup config drops `console` in production builds (`drop: ["console", "debugger"]`). If not, error details (stack traces, paths, component info) are exposed in browser DevTools.
-- [ ] **`eval()` or `new Function()` with user input**: search for `eval(`, `new Function(`, `setTimeout(string)`, `setInterval(string)`. These execute arbitrary code in the user's browser.
-- [ ] **`postMessage` without origin validation**: search for `window.addEventListener("message", ...)` without checking `event.origin`. Unvalidated postMessage handlers can receive messages from any origin.
-- [ ] **Cross-tab sync reading persisted Redux state**: check if `useCrossTabSync` or similar parses `localStorage` data from `storage` events. This confirms the full session (including tokens) is serialized in localStorage. Mitigate by moving tokens to httpOnly cookies.
-- [ ] **Unsafe `JSON.parse(localStorage.getItem(...))`**: search for `JSON.parse(localStorage`. Corrupted or malicious localStorage data throws an uncaught `SyntaxError`. Always wrap in try/catch.
-- [ ] **`import.meta.env` variables exposed in client bundle**: check that `.env` variables prefixed with `VITE_` (or framework equivalent) don't contain secrets. All env vars in the client bundle are visible in browser DevTools.
-- [ ] **Missing CSP headers**: check if the server sets `Content-Security-Policy` headers. Without CSP, XSS vulnerabilities are easier to exploit. CSP can mitigate injection even if other defenses fail.
-- [ ] **`<a href={userInput}>` without validation**: search for `<a href={...}>` where the href comes from user input or API data. `javascript:` URLs in href attributes can execute arbitrary code. Validate or sanitize href values.
+- [ ] **JWT tokens persisted in `localStorage`**: check `redux-persist` or custom storage sync reading auth tokens from `localStorage` (including cross-tab `storage` event listeners); any XSS exposes long-lived refresh tokens. Prefer httpOnly cookies for refresh tokens and in-memory access tokens.
+- [ ] **WebSocket auth token in message payload or URL query string**: avoid sending tokens in WS payloads or `?token=` query params (logged by proxies/CDNs/analytics). Prefer httpOnly session cookies on `wss://` or `Sec-WebSocket-Protocol` headers where supported.
+- [ ] **Third-party API keys in client-side code**: confirm unavoidable browser keys (e.g., map SDKs) are HTTP-referrer restricted and sensitive operations run behind a backend proxy.
+- [ ] **Sensitive data in URL parameters**: search for `?token=`, `?key=`, `?secret=`, `?api_key=` in client code.
+- [ ] **`console.error` exposing internal details in production**: check whether the production build drops/strips verbose console output or avoids logging stack traces/tokens.
+- [ ] **`eval()` or `new Function()` with user input**: search for `eval(`, `new Function(`, `setTimeout(string)`, `setInterval(string)`.
+- [ ] **`postMessage` without origin validation**: check `window.addEventListener("message", ...)` handlers verify `event.origin`.
+- [ ] **Client-exposed env vars containing secrets**: verify public-prefixed env vars (e.g., `VITE_*`, `NEXT_PUBLIC_*`) contain no secrets.
+- [ ] **Missing CSP headers**: check whether the serving layer emits `Content-Security-Policy`.
+- [ ] **`<a href={userInput}>` without validation**: reject `javascript:` URLs by validating/sanitizing dynamic `href` values.

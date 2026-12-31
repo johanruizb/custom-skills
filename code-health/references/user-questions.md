@@ -231,7 +231,7 @@ If `safe_only` leaves no findings, ask `fix_selection` again. `cancel` ends the 
 | `performance` | Performance | Findings in the performance category. |
 | `bugs` | Bugs | Findings in the bugs category. |
 | `security` | Security | Findings in the security category. |
-| `simplification` | Simplification | Findings in the simplification category. |
+| `simplification` | Simplification | All simplification categories (`duplication`, `abstract-cruft`, `dead-code`, `inconsistency`, `complex-flow`). |
 
 ### `fix_module`
 

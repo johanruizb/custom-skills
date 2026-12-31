@@ -22,7 +22,7 @@ Use this template to deliver the Phase 7 report for an audit or cleanup run. Fil
 | performance |  |  |  |  |  |
 | bugs |  |  |  |  |  |
 | security |  |  |  |  |  |
-| simplification (duplication / abstraction / dead-code / inconsistency / complex-flow / dependencies) |  |  |  |  |  |
+| simplification (`duplication` / `abstract-cruft` / `dead-code` / `inconsistency` / `complex-flow`) |  |  |  |  |  |
 
 ### Top Risks
 
