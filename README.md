@@ -24,8 +24,8 @@ Repository conventions persist in `.commit/` at the repo root (`config.json` for
 
 **Structure:**
 
-- `SKILL.md`: Packaging-only perimeter, fast path, `.commit/` state contract, message & changelog rules, mutating-hook recovery, invariants, and safety stops
-- `references/`: `.commit/` discovery and migration guide (`state-discovery.md`), plus Conventional Commits quick reference (`conventional-commits.md`)
+- `SKILL.md`: Packaging-only perimeter, fast path, `.commit/` state contract, scope & message rules, and safety stops
+- `references/`: `.commit/` discovery and migration guide (`state-discovery.md`), changelog maintenance (`changelog.md`), hook failure recovery (`hook-failure.md`), and Conventional Commits quick reference (`conventional-commits.md`)
 
 **Install:**
 

@@ -1,6 +1,6 @@
 # `.commit/` State Discovery and Maintenance
 
-Load this reference when `.commit/config.json` or `.commit/conventions.md` is absent, incomplete, or stale (triggers defined in `SKILL.md § State`).
+Initialize or refresh `.commit/` from repository evidence.
 
 ## 1. Detect Repository Conventions
 
@@ -23,7 +23,8 @@ Inspect the repository root (`git rev-parse --show-toplevel`) directly without r
 
 ## 2. Write `.commit/config.json`
 
-Store only machine-readable conventions. Omit optional fields that do not apply (`diacritics` when true/N/A, `changelog`/`changelogLang`/`changelogOrder` when `changelogMode` is not `"unreleased"`, `mutatingHooks` when false):
+Write only the conventions found, following the schema and omission rules in
+`SKILL.md § State`:
 
 ```json
 {
@@ -43,12 +44,13 @@ Store only machine-readable conventions. Omit optional fields that do not apply 
 
 ## 3. Write `.commit/conventions.md`
 
-Keep `conventions.md` focused strictly on **committing, staging, hooks, and changelog** (aim for under 40 lines). Use short bullets under three headings:
+Keep it under 40 lines of concise bullets under three headings, limited to committing,
+staging, hook, and changelog rules not already stated in `SKILL.md` — omit
+application architecture, runtime/DB debugging, and test commands. When refreshing an
+existing file, prune stale or out-of-scope entries.
 
 - **Why:** rationale behind non-default `config.json` values (e.g., why `changelogMode` is `"release-owned"`, freeform subject pattern, extra changelog categories like `### Docs`).
 - **Gotchas:** git, staging, or hook traps a future commit would hit (protected branches, mutating hooks, phantom `core.autocrlf` files, gitlinks, untracked tool state such as `.codegraph/`, `.goal/`, `.unlazy/`, `.scratch/`, `.feedback/`, `.code-health-state.json`).
 - **Preferences:** standing human commit corrections (granularity, excluded commit types for changelog, commit-body expectations).
-
-**Exclusion boundary:** Keep `conventions.md` strictly to commit, staging, hook, and changelog rules not already covered in `git-commit/SKILL.md`; omit application architecture, runtime/DB debugging, and test commands. When refreshing an existing `conventions.md`, prune stale or out-of-scope entries.
 
 **Completion criterion:** `.commit/config.json` contains `style`, `language`, and `changelogMode` matching inspected repo evidence (with `"changelog"` present iff `changelogMode == "unreleased"`), and `.commit/conventions.md` holds only concise commit/staging/hook/changelog notes ready to stage with the commit.
