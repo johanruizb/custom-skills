@@ -4,7 +4,7 @@ description: "Use when the user wants a deep audit or cleanup of an entire codeb
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "2.4.0"
+  version: "2.5.0"
   hermes:
     tags: [audit, cleanup, performance, bugs, security, deduplication, dead-code, complexity, harness-agnostic]
 ---
@@ -154,9 +154,17 @@ Two rules bind on top of the schema:
 
 ## Selection of Fixes
 
-After presenting the report: if `config.mode=audit-only`, record `answers.fix_selection_method=audit_only` and skip fixes; if `config.mode=audit-auto`, record `answers.fix_selection_method=all_safe` and use the confirmed `fix_risk=low` (SAFE) findings; otherwise ask `fix_selection` from `references/user-questions.md`. When the chosen method has a follow-up, ask that catalog entry next and resolve the answer to concrete finding IDs. Any selection that resolves to a `fix_risk=high` (RISKY) finding requires `risky_confirmation` from the catalog before Phase 8. Record the method and resolved IDs in `answers`.
+After presenting the report, resolve `config.mode` to `answers.fix_selection_method` and concrete finding IDs:
+- `audit-only`: record `audit_only` and skip Phase 8.
+- `audit-auto`: record `all_safe` and select `open` `confidence=confirmed` findings with `fix_risk=low` (SAFE).
+- `audit-auto-all`: record `all` and apply the `all` resolution rule below without asking `fix_selection`.
+- `audit-select`: ask `fix_selection` from `references/user-questions.md` (plus its catalog follow-up, when present).
 
-**Completion criterion**: every selected fix maps to a finding ID, the method and details are recorded in `answers`, or `audit_only`/`cancel` is recorded.
+Resolution rule for `all`: select every `open` finding with `confidence` of `confirmed` or `probable` across all `fix_risk` levels (`low`, `medium`, `high`). For each `open` `hypothesis` finding, verify it against the code first; include it when verification upgrades its `confidence` to `confirmed` or `probable`, otherwise set `status=skipped` with the reason it stayed unconfirmed.
+
+Run `hypothesis` verification before checking `fix_risk`: any selection that resolves to one or more `fix_risk=high` (RISKY) findings requires `risky_confirmation` from `references/user-questions.md` before Phase 8. Record the method, resolved IDs, and any `risky_confirmation` answer in `answers`.
+
+**Completion criterion**: every selected fix maps to a finding ID (with every `open` `hypothesis` under `all` either upgraded and included or marked `skipped`), any RISKY selection has `answers.risky_confirmation`, and the method and details are recorded in `answers`, or `audit_only`/`cancel` is recorded.
 
 ## Phase 8: Fix Application
 
@@ -166,7 +174,7 @@ For each selected finding:
 2. Analyze impact: what else depends on this code? Search for references. For renaming/removals, update every call site and any string/dynamic references.
 3. Check `source` references for correct fix approach if version-specific.
 4. Sweep sibling triggers and exit paths of the same root cause (not only the single line cited in the finding); include related sites in scope or record them as deferred.
-5. Plan the minimal, safe change. Keep unrelated code untouched. When consolidating duplication or removing a pass-through, verify the change beats the deletion test: inlining leaves the code simpler than the layer it replaced.
+5. Plan the minimal change scoped to the finding, verifying behavior with tests (especially for `medium` / CAREFUL and `high` / RISKY fixes). Keep unrelated code untouched. When consolidating duplication or removing a pass-through, verify the change beats the deletion test: inlining leaves the code simpler than the layer it replaced.
 6. Apply the change using `file_write` / file editing tools.
 7. Respect project conventions, style, and architecture detected in Phase 2. A consistent project pattern is a convention even if it looks unconventional. Flag only genuine inconsistency within the project.
 8. Run validation after each batch of 1-5 related changes, not just at the end: fastest check first (lint, typecheck), then the relevant test subset. If a change breaks tests, undo only that fix's edits, record the regression, and move to the next independent change.
@@ -222,10 +230,10 @@ When `state_persist` is unavailable: keep findings in context and track progress
 ## Restrictions
 
 - Keep the report honest about product decisions: record spec-faithful behavior that feels noisy to users under the report's UX Observations section (outside defect counts), never as a `BUG-` finding.
-- Do NOT apply any change without explicit user authorization. `audit-auto` is the only exception: it auto-fixes only `confidence=confirmed` AND `fix_risk=low` (SAFE) findings.
+- Do NOT apply any change without explicit user authorization or an auto mode (`audit-auto` or `audit-auto-all`), following the Selection of Fixes rules above.
 - Do NOT call the ask mechanism with a bare prompt, an empty parameter set, or options outside the catalog entry (including its project-map data source). One question carries one decision.
 - Keep changes local on the current branch; obtain explicit user authorization before pushing or switching branches.
-- Do NOT modify production code beyond the minimal safe fix for a confirmed finding.
+- Scope every edit to the minimal change needed for a selected finding, leaving unrelated code untouched.
 - Do NOT claim validation passed if it was not executed.
 - Do NOT assume tools, commands, or frameworks exist before inspecting the project.
 - Do NOT load the entire codebase into context for repos >50 files.

@@ -70,7 +70,7 @@
         "scope": {"type": "string", "description": "entire-repo, or comma-separated paths/modules"},
         "scope_mode": {"type": "string", "enum": ["entire-repo", "folders", "modules"], "description": "Canonical scope method; scope holds the paths/modules when not entire-repo."},
         "depth": {"type": "string", "enum": ["quick", "standard", "exhaustive"]},
-        "mode": {"type": "string", "enum": ["audit-only", "audit-select", "audit-auto"]},
+        "mode": {"type": "string", "enum": ["audit-only", "audit-select", "audit-auto", "audit-auto-all"]},
         "html_report": {"type": "boolean"},
         "use_subagents": {"type": "boolean"},
         "exclusions": {"type": "array", "items": {"type": "string"}}
@@ -81,7 +81,7 @@
       "description": "Canonical answers for decision questions not represented in config. Values come from references/user-questions.md, not labels.",
       "properties": {
         "plan_confirmation": {"type": "string", "enum": ["proceed", "adjust_scope", "adjust_areas", "adjust_mode", "cancel"]},
-        "fix_selection_method": {"type": "string", "enum": ["all_safe", "critical_high", "confirmed", "by_id", "by_category", "by_module", "all_except", "audit_only"]},
+        "fix_selection_method": {"type": "string", "enum": ["all_safe", "all", "critical_high", "confirmed", "by_id", "by_category", "by_module", "all_except", "audit_only"]},
         "fix_selection_detail": {"type": "array", "items": {"type": "string"}},
         "risky_confirmation": {"type": "string", "enum": ["safe_only", "include_risky", "cancel"]}
       }

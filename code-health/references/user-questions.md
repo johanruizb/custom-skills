@@ -125,6 +125,7 @@ Follow-up: `exclusion_paths` for `add`.
 | `audit-select` | Choose fixes after report (Recommended) | Report, then select fixes interactively. |
 | `audit-only` | Audit only | Report findings; make no changes. |
 | `audit-auto` | Auto-fix safe findings | Report, then fix confirmed low-risk findings. |
+| `audit-auto-all` | Auto-fix all findings | Report, then fix open confirmed and probable findings across all risk levels; verifies hypotheses (skips unconfirmed) and asks before RISKY. |
 
 ### `subagents`
 
@@ -168,12 +169,13 @@ After any `adjust_*` answer: re-ask the listed questions, update the plan, and a
 - **Question**: `Which findings should be fixed?`
 - **Selection**: single
 - **Default**: none
-- **Condition**: ask only when `config.mode=audit-select`; for `audit-only` record `audit_only`, for `audit-auto` record `all_safe`.
+- **Condition**: ask only when `config.mode=audit-select`; for `audit-only` record `audit_only`, for `audit-auto` record `all_safe`, for `audit-auto-all` record `all`.
 - **State**: `answers.fix_selection_method`
 
 | Value | Label | Description | Follow-up |
 |---|---|---|---|
-| `all_safe` | All safe fixes (Recommended) | Confirmed findings with `fix_risk=low` (SAFE). | None |
+| `all_safe` | All safe fixes (Recommended) | Open confirmed findings with `fix_risk=low` (SAFE). | None |
+| `all` | All findings (all risk levels) | Open confirmed and probable findings across `low`, `medium`, and `high` `fix_risk`; verifies hypotheses (skips unconfirmed) and asks before RISKY. | None |
 | `critical_high` | Critical and high severity | Every finding at critical or high severity. | None |
 | `confirmed` | All confirmed findings | Every finding whose evidence is confirmed. | None |
 | `by_id` | Choose by finding ID | Provide the finding IDs to fix. | `include_finding_ids` |

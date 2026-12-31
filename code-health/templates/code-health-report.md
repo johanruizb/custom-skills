@@ -9,7 +9,7 @@ Use this template to deliver the Phase 7 report for an audit or cleanup run. Fil
 **Date:** YYYY-MM-DD
 **Focus areas:** [bugs | security | performance | simplification, as configured]
 **Depth:** [quick | standard | exhaustive]
-**Execution mode:** [audit-only | audit-select | audit-auto]
+**Execution mode:** [audit-only | audit-select | audit-auto | audit-auto-all]
 
 ### Summary
 
@@ -57,7 +57,7 @@ Grouped by category, in priority order. Each finding carries the full `reference
 
 ### Selection
 
-- Method: [all_safe | critical_high | confirmed | by_id | by_category | by_module | all_except | audit_only]
+- Method: [all_safe | all | critical_high | confirmed | by_id | by_category | by_module | all_except | audit_only]
 - Findings: [resolved finding IDs]
 - Risky findings: [included | excluded | none]
 
