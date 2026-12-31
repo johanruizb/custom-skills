@@ -1,6 +1,6 @@
 ---
 name: prompt-enhancer
-description: "Rewrites vague, rough, or unclear prompts into structured, ready-to-copy prompts, preserving intent and technical terms. Trigger: 'improve/rewrite/polish this prompt', 'mejora/reescribe/pule este prompt'."
+description: "Rewrite vague, rough, or unclear prompts into ready-to-copy prompts while preserving intent and technical terms. Triggers: 'improve/rewrite/polish this prompt', 'mejora/reescribe/pule este prompt'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -50,15 +50,9 @@ Apply in order before generating any output:
 
 8. **Preserve technical terms.** Component names, paths, variables, IDs, URLs, commands — keep them exactly as the user wrote them.
 
-9. **Resolve ambiguity with tools before delivering.** If important information is missing, add "Assumptions" at the end. If there are multiple reasonable interpretations and the ambiguity is critical (it changes the outcome significantly), ask the user with your question tool (`clarify`, `AskUserQuestion`, or a plain question) before delivering. If no question tool is available or the user asks for immediate delivery, include "Optional questions" so they can refine later.
+9. **Resolve critical ambiguity before delivering.** Ask with your question tool (or a plain question) only when multiple reasonable interpretations materially change the outcome. For minor gaps, pick the likeliest default and record it under **Assumptions** (adding **Optional questions** when the user wants immediate delivery or no question tool exists).
 
 10. **Deliver ready to copy and paste.** The prompt must go inside a markdown code block (```) so the user can copy it with a single click. Text outside the block is explanation; the usable prompt goes inside the block.
-
-## Tool Usage
-
-- Ask the user with your question tool (`clarify`, `AskUserQuestion`, or a plain question) when the original prompt's ambiguity is critical and there are multiple reasonable interpretations that change the result.
-- Do not ask for minor ambiguities that can be resolved with a documented assumption.
-- If no question tool is available, document Assumptions and Optional questions in the response.
 
 ## Response Format
 
