@@ -127,14 +127,13 @@ Key customized state and stages:
 USE_RELEASE_BRANCH=1
 ON_MAIN=0
 WORKTREE=""
-LOG_FILE=""
 MANIFEST_FILES=(Cargo.toml Cargo.lock CHANGELOG.md)
 
 read_manifest_version() {
   awk '
     /^\[workspace\.package\]/ { in_sec = 1; next }
     /^\[/ { in_sec = 0 }
-    in_sec && /^version[[:space:]]*=/ {
+    in_sec && !found && /^version[[:space:]]*=/ {
       sub(/^[^=]*=[[:space:]]*["'\'']/, "")
       sub(/["'\''].*$/, "")
       print
@@ -174,7 +173,7 @@ stage_preflight() {
   stage "Preflight"
   say "Verifying branch, host toolchain, hooks, and release secrets."
 
-  local branch dirty hook cmd file
+  local branch dirty hook cmd file remote_head local_head
   branch="$(git symbolic-ref --quiet --short HEAD || true)"
   [[ -n "$branch" ]] || die "HEAD is detached."
   DEFAULT_BRANCH="$(detect_default_branch)"
@@ -201,12 +200,23 @@ stage_preflight() {
     command -v "$cmd" >/dev/null 2>&1 || die "Missing $cmd in PATH."
   done
   docker -c default info >/dev/null 2>&1 || die "Docker default context is not running."
-  rustup target list --installed | grep -qx 'x86_64-pc-windows-msvc' ||
+  rustup target list --installed | awk '$0 == "x86_64-pc-windows-msvc" { found = 1 } END { exit !found }' ||
     die "Missing Rust target x86_64-pc-windows-msvc."
   gh auth status >/dev/null 2>&1 || die "Run: gh auth login"
   [[ -f .env ]] || die "Missing production .env."
   [[ -x node_modules/.bin/vitest ]] || die "Run: npm ci"
   node scripts/release.mjs --check-secrets || die "Secret check failed."
+
+  remote_head="$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | awk 'NR == 1 { print $1 }')" ||
+    die "Could not query origin/$DEFAULT_BRANCH."
+  if [[ -n "$remote_head" ]]; then
+    local_head="$(git rev-parse HEAD)"
+    if [[ "$remote_head" != "$local_head" ]]; then
+      git cat-file -e "${remote_head}^{commit}" 2>/dev/null &&
+        git merge-base --is-ancestor "$remote_head" HEAD ||
+        die "Local $DEFAULT_BRANCH is behind or diverged from origin/$DEFAULT_BRANCH."
+    fi
+  fi
 }
 
 stage_prepare() {
@@ -284,9 +294,8 @@ stage_prepare() {
 
 stage_deploy() {
   stage "Build & publish"
-  LOG_FILE="/tmp/greenhouse-release-v$VERSION.log"
-  CHECK_LOG="$LOG_FILE"
-  : > "$LOG_FILE"
+  CHECK_LOG="/tmp/greenhouse-release-v$VERSION.log"
+  : > "$CHECK_LOG"
   local verified_head
   verified_head="$(git rev-parse HEAD)"
   if run_logged "Building & publishing v$VERSION" npm run release -- --verified-head "$verified_head"; then
@@ -294,9 +303,9 @@ stage_deploy() {
     RELEASE_URL="$(gh release view "v$VERSION" --json url --jq .url 2>/dev/null || true)"
   else
     DEPLOY_STATUS="failed"
-    note "Release log: $LOG_FILE"
+    note "Release log: $CHECK_LOG"
   fi
 }
 ```
 
-In `finish_release`, print `LOG_FILE` under the `failed` branch when non-empty, and invoke `cleanup_worktree_hint` from `references/release-patterns.md` for `prepare_failed` and `post_checks_failed`.
+Include `cleanup_worktree_hint` and the `die()` override from `references/release-patterns.md` (printing `cleanup_worktree_hint` in `finish_release` for `prepare_failed` and `post_checks_failed`), and update `stage_gate`'s summary label (`GitHub Release v$VERSION`) and `finish_release`'s `failed` retry hint to match `npm run release -- --verified-head`. `finish_release` already prints the failing log tail from `LAST_LOG`.

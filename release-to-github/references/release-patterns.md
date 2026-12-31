@@ -4,7 +4,7 @@ Modular bash recipes for adapting `templates/release-wizard.sh` to a target repo
 
 ## 1. Version files & lockfiles
 
-Replace `read_manifest_version`, `bump_manifest_version`, and the `MANIFEST_FILES` staging list in `stage_prepare`. Keep edits portable across Linux, macOS/BSD, and Git Bash on Windows (use `awk` + `mktemp` instead of GNU-only `sed -i`).
+Replace `read_manifest_version`, `bump_manifest_version`, and the staged manifest list (`git add ...` in `stage_prepare`). Keep edits portable across Linux, macOS/BSD, and Git Bash on Windows (use `awk` + `mktemp` instead of GNU-only `sed -i`).
 
 ### Node (`package.json` + lockfile)
 
@@ -31,7 +31,7 @@ read_manifest_version() {
   awk '
     /^\[workspace\.package\]/ { in_sec = 1; next }
     /^\[/ { in_sec = 0 }
-    in_sec && /^version[[:space:]]*=/ {
+    in_sec && !found && /^version[[:space:]]*=/ {
       sub(/^[^=]*=[[:space:]]*["'\'']/, "")
       sub(/["'\''].*$/, "")
       print
@@ -66,7 +66,7 @@ bump_manifest_version() {
 
 For single-package crates, swap `[workspace\.package]` for `[package]`. Always stage both `Cargo.toml` and `Cargo.lock`.
 
-### Python (`pyproject.toml`)
+### Python (`pyproject.toml`, Python 3.11+ for `tomllib`)
 
 ```bash
 read_manifest_version() {
@@ -90,7 +90,8 @@ MANIFEST_FILES=(CHANGELOG.md Cargo.toml Cargo.lock) # CUSTOMIZE
 cleanup_worktree_hint() {
   if [[ -n "${WORKTREE:-}" && -d "$WORKTREE" ]]; then
     note "  temp worktree: $WORKTREE"
-    note "  cleanup:       rm -f \"$WORKTREE/target\" && git worktree remove --force \"$WORKTREE\""
+    # Remove any symlinked build cache (e.g., Rust target/) before removing the worktree.
+    note "  cleanup:       ([[ -L \"$WORKTREE/target\" ]] && rm -f \"$WORKTREE/target\") && git worktree remove --force \"$WORKTREE\""
   fi
 }
 
@@ -112,6 +113,10 @@ if (( ON_MAIN )); then
   WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/release-v$VERSION.XXXXXX")"
   if (( USE_RELEASE_BRANCH )); then
     WORKTREE_BRANCH="$BRANCH"
+    if (( CLEAN_STALE_BRANCH )); then
+      git branch -D "$BRANCH" >/dev/null || fail_prepare "Failed to delete stale local branch $BRANCH."
+      CLEAN_STALE_BRANCH=0
+    fi
   else
     WORKTREE_BRANCH="tmp/release-v$VERSION-$$"
   fi
@@ -202,7 +207,7 @@ If `USE_RELEASE_BRANCH=1` and a confirmed stale local `$BRANCH` already exists w
 - **No `CHANGELOG.md`**: omit `stage_changelog`, pass generated commit notes (`git log --oneline "$range"`) directly into the annotated tag body, and create GitHub releases with `--generate-notes` or `--notes-from-tag`.
 - **Auto-drafted entries**: when `CHANGELOG.md` exists without `## [Unreleased]`, generate categorized entries (`feat`, `fix`, `perf`) into a temporary section, open `${EDITOR:-vi}` unless `--yes` is set, then preview before `stage_gate`.
 - **Opt-in `release/vX.Y.Z` branches**: leave `USE_RELEASE_BRANCH=0` unless the repository maintains release branches. When set to `1`, the template checks remote/local collisions, confirms stale local cleanup, creates `$BRANCH` after post-bump checks pass, and pushes it atomically with `$DEFAULT_BRANCH` and `v$VERSION`.
-- **No `v` prefix**: when tags use bare SemVer (`1.2.0`), drop the `v` literal from `last_tag`, `propose_version`, `validate_version`, `build_compare_url`, `git tag`, `PUSH_REFS`, and `gh release create`.
+- **No `v` prefix**: when tags use bare SemVer (`1.2.0`), drop every hardcoded `v` literal across `last_tag`, `propose_version`, `validate_version`, `build_compare_url`, `stage_version`, `stage_gate`, `stage_prepare` (`git tag`), `PUSH_REFS`, `stage_deploy` (`gh release create`), `finish_release`, and `run_wizard` (e.g., `tag=v$VERSION`).
 
 ## 5. Publish targets & tag-triggered CI
 
