@@ -1,6 +1,7 @@
 ---
 name: anglicize-repo
-description: "Translate a repository fully to English (prose, comments, identifiers, file names). Use when asked to anglicize a repo or unify mixed-language files into English."
+description: "Translate a repository fully to English (prose, comments, identifiers, and file names)."
+disable-model-invocation: true
 license: MIT
 allowed-tools: Read, Glob, Grep, Edit, Write, Bash(git:*), Bash(rg:*)
 metadata:
