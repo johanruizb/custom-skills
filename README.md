@@ -35,6 +35,24 @@ npx skills add johanruizb/custom-skills --skill git-commit --global
 
 **Usage:** Ask the agent to commit the current changes or invoke `/git-commit`. The skill reads `.commit/` directly by path, reuses task context, and commits the staged set or explicit task paths. When `.commit/` is absent, incomplete, or stale, it discovers and records repo conventions into `.commit/` before committing.
 
+### changelog-audit
+
+Compare a project's `CHANGELOG.md` against its git commit history to find missing user-facing entries and poorly written entries — internal-process wording ("Reparados 17 hallazgos en el código"), vague bullets, wrong category, wrong language/format, duplicates, or internal-only changes listed as user-facing. Audits read-only by default and edits the changelog only when asked to fix findings.
+
+Shares `git-commit`'s `.commit/` conventions: uses the same user-facing vs internal commit eligibility rules, follows the changelog's own categories, language, and order, and aligns changelog sections with git tags/dates to establish the audited commit window. Reports every finding with evidence (commit hash or `file:line`) plus a concrete rewrite or removal, and never creates a changelog or commits.
+
+**Structure:**
+
+- `SKILL.md`: Read-only perimeter, changelog/format discovery, commit window mapping, bidirectional audit (missing entries + defective entries), report format, optional apply rules, pitfalls, and checklist
+
+**Install:**
+
+```bash
+npx skills add johanruizb/custom-skills --skill changelog-audit --global
+```
+
+**Usage:** Ask the agent to audit the changelog or compare it with commits (*"revisa el changelog"*, *"faltan entradas en el changelog"*, *"entradas mal escritas en el changelog"*). The skill maps release sections to tags/date ranges, classifies every commit, reports missing entries with drafted bullets and defective entries with rewrites, and edits the file only when asked to apply the fixes.
+
 ### code-documentation
 
 Generate, update, or regenerate inline documentation (docstrings, JSDoc, comments) across a codebase. Analyzes project structure, detects language/framework conventions, offers incremental or full-regeneration modes, and validates that docs match the code without changing behavior.

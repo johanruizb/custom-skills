@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Personal collection of 15 coding-agent skills, installable via [skills.sh](https://skills.sh). Each skill is a self-contained instruction package an agent loads on demand — no application code, no runtime. Everything an agent needs lives inside one skill directory.
+Personal collection of 16 coding-agent skills, installable via [skills.sh](https://skills.sh). Each skill is a self-contained instruction package an agent loads on demand — no application code, no runtime. Everything an agent needs lives inside one skill directory.
 
 Install (all or one):
 
@@ -33,6 +33,7 @@ Cross-skill relationships are declared in frontmatter as `related_skills`, never
 | Directory | Role |
 |---|---|
 | `git-commit/` | Conventional Commits from task context + staged index |
+| `changelog-audit/` | Audit CHANGELOG.md against commit history for missing and poorly written entries |
 | `code-health/` | Whole-codebase audit + simplification, merged from former `codebase-audit` + `simplify-codebase` |
 | `codegraph/` | Project-indexed code navigation; graph-first queries, freshness, MCP/CLI routing |
 | `web-perf-tuning/` | Performance loop; per-stack playbooks in `references/<stack>.md` |
