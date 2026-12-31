@@ -4,7 +4,7 @@ description: "Turn a request into a verifiable goal and execute it autonomously 
 license: MIT
 metadata:
   author: johanruizb, OpenCode
-  version: "0.1.0"
+  version: "0.2.0"
   platforms: [linux, macos, windows]
   hermes:
     tags: [goal-execution, autonomy, verification, gates, state-persistence, cold-start, handoff, harness-agnostic]
@@ -63,16 +63,18 @@ Templates: `templates/GOAL.md`, `templates/STATE.md`, `templates/HANDOFF.md`. Au
 
 ## Autonomy Policy
 
-The goal authorizes the work it implies: read and write files, install dependencies, run commands and tests, commit, push, or deploy when those actions are part of reaching a green gate. Do not ask for approval for any of it.
+Default autonomy is scoped to the **local workspace**: read and write files inside the target repository, run local commands/builds/tests, and maintain `.goal/<slug>/` without asking for approval between laps.
 
-The authority stops at four lines:
+**External or irreversible actions require explicit authorization** under `Authorized external actions` in `GOAL.md` (or a dated user amendment): `git commit` (when not requested in the prompt), `git push`, deploying, publishing packages/releases, installing new dependencies or system packages, and destructive operations (deleting branches, data, or files outside the task). If a gate requires one that `GOAL.md` leaves unauthorized, write `HANDOFF.md` instead of inferring permission.
+
+Four boundaries remain hard stops even when external actions are authorized:
 
 - Never invent, guess, or hardcode credentials, tokens, or keys.
 - Never bypass authentication, authorization, or a safety check to make a gate pass.
 - Never copy secrets into `GOAL.md`, `STATE.md`, `EVIDENCE.md`, or `HANDOFF.md`; name where the value lives and redact it.
 - Never destroy or rewrite anything outside the goal's scope, including unrelated work in the repository.
 
-Crossing one of these lines is a hard block, not a permission request: write the handoff.
+Crossing a hard stop or needing an unauthorized external action is a handoff, not a silent action.
 
 ## Phase 0 — Cold Start
 
@@ -108,7 +110,7 @@ For each done criterion `D1…Dn`:
 - Prefer a gate that can fail. A command that prints `ok` unconditionally proves nothing.
 - Use a manual gate only when no command can decide the outcome. Name the evidence, the judge, and why automation is impossible.
 
-Fill no-goals, constraints, assumptions, and the budget: maximum laps and wall-clock. Record reversible assumptions instead of asking. A question becomes a handoff only when its answer changes the deliverable in incompatible ways.
+Fill no-goals, constraints (including `Authorized external actions`, defaulting to `none — local workspace only`), assumptions, and the budget: maximum laps and wall-clock. Record reversible assumptions instead of asking. A question becomes a handoff only when its answer changes the deliverable in incompatible ways.
 
 For a goal with several independently deliverable outcomes, split it into subgoals with dependencies, leaf gates, and an integration gate — see `references/goal-contract.md`. A simple goal stays one contract; unnecessary depth is a second plan to maintain.
 
@@ -166,7 +168,7 @@ If any gate is red, missing, or backed only by older evidence, the goal is not d
 
 Write `HANDOFF.md` from `templates/HANDOFF.md` (block tests, option design, and resolution rules: `references/handoff.md`) only when one of three conditions holds:
 
-- A credential, permission, or external access is missing and cannot be legitimately obtained from the environment.
+- A credential, permission, external access, or explicit authorization for an external/irreversible action (per Autonomy Policy) is missing and cannot be legitimately obtained from the environment.
 - An ambiguity makes two incompatible deliverables possible, and choosing one would waste the other.
 - The budget is spent with red gates.
 

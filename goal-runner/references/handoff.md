@@ -8,9 +8,9 @@ The point is not to report difficulty. The point is to make the next action poss
 
 Write `HANDOFF.md` only when one of these holds:
 
-### 1. Missing access
+### 1. Missing access or authorization
 
-A credential, permission, account, or external system is required, and no legitimate path from the environment provides it.
+A credential, permission, account, external system, or explicit user authorization for an external/irreversible action (push, deploy, publish, new dependency install, or destructive cleanup absent from `Authorized external actions` in `GOAL.md`) is required, and no legitimate path from the environment provides it.
 
 Examples: a sandbox API key that is not set; a private registry the agent cannot authenticate to; a production deploy role the agent does not hold.
 
@@ -32,7 +32,7 @@ Test: the count is in `STATE.md` and matches the contract. Reaching the cap is n
 
 ## Not Blocks
 
-Failing tests, compile errors, a flaky gate (one re-run, then red), evidence-backed design choices, dependency/version mismatches, large diffs, or actions already authorized by the goal (commit/push/deploy) are normal loop work: decide, record in `STATE.md`, and continue. Reserve handoffs strictly for the three hard blocks above.
+Failing tests, compile errors, a flaky gate (one re-run, then red), evidence-backed design choices, dependency/version mismatches, large diffs, or work authorized by `GOAL.md` (local edits, local checks, and actions explicitly listed under `Authorized external actions`) are normal loop work: decide, record in `STATE.md`, and continue. Reserve handoffs strictly for the three hard blocks above.
 
 ## One Handoff
 

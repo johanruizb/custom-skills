@@ -137,7 +137,7 @@ When a discovery falls under a no-goal, it goes to `Backlog` in `STATE.md`, not 
 
 ## Constraints
 
-The conditions the solution must respect: language and runtime versions, compatibility, performance envelope, files that must not change, deadlines, deployment target, licensing. Constraints are part of acceptance; a result that violates one is not done even if every functional gate is green.
+The conditions the solution must respect: language and runtime versions, compatibility, performance envelope, files that must not change, deadlines, deployment target, licensing, and `Authorized external actions` (default: `none — local workspace only`; list any approved push, deploy, publish, or new-dependency install explicitly). Constraints are part of acceptance; a result that violates one is not done even if every functional gate is green.
 
 Where a constraint is checkable, give it a gate too (for example, "no new dependency" checked against the lockfile diff).
 

@@ -57,6 +57,7 @@ Copy to `.goal/<slug>/GOAL.md` and fill every section. Write the gates before an
 
 ## Constraints
 
+- Authorized external actions: `<none — local workspace only | explicit list: push, deploy, publish, install deps, ...>`
 - <Language/runtime versions, compatibility, performance envelope, files that must not change, deadline, deployment target.>
 
 ## Assumptions
