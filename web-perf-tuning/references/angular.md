@@ -12,7 +12,7 @@ Angular's default change detection runs app-wide on every async event inside the
 
 | Look for | Means |
 |---|---|
-| `*ngFor` without `trackBy` on data that refreshes | Whole-list re-render on every data change |
+| `*ngFor` without `trackBy` (or `@for` without `track`) on refreshing data | Whole-list re-render on every data change |
 | Default change detection on large trees + high-frequency events (scroll, mousemove, drag) | Every event runs app-wide CD — `NgZone.runOutsideAngular` for the listener, `OnPush`/signals for the tree |
 | Function calls in templates (`{{ compute() }}`, `[x]="fn()"`) | Re-evaluated on every CD cycle — pure pipe or `computed` signal |
 | Long lists without `cdk-virtual-scroll-viewport` (`@angular/cdk/scrolling`) | Unvirtualized list |
@@ -29,5 +29,4 @@ Angular's default change detection runs app-wide on every async event inside the
 | Long task when a big list renders or updates | Unvirtualized list | CDK virtual scrolling + `trackBy` |
 | Slow input handling with template function calls | Per-CD re-evaluation | Pure pipes / `computed` signals |
 | Large initial bundle; budget warnings | Bundle bloat | Lazy routes; per-module imports; keep budgets enforced |
-| Slow LCP: fonts/images blocking | Blocking media | Preload; `loading="lazy"` + `srcset` |
-| Dropped frames on scroll/animation | DOM/CSS layer | `references/vanilla.md` |
+| Dropped frames on scroll/animation; slow LCP/blocking media | DOM/CSS & media layer | `references/vanilla.md` |

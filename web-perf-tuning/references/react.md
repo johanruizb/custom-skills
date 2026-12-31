@@ -21,7 +21,7 @@ Search the code for these; each is a common React bottleneck:
 | Route/modal/chart components statically imported | Everything ships in the first bundle — `lazy()` / `next/dynamic` |
 | `useStore()` or a selector returning whole state (Zustand/Redux) | Re-render on any store change — select slices |
 | React Query with default `staleTime: 0` and `refetchOnWindowFocus` | Refetch storms on focus and remount — set `staleTime`, disable focus refetch for heavy queries |
-| Next.js: large trees under `"use client"`, `<img>` instead of `next/image`, barrel imports (`@mui/icons-material`, `lodash`) | Client JS and image weight — shrink the client boundary, use `next/image`, import modules directly (`lodash-es`) |
+| Next.js: large trees under `"use client"`, `<img>` instead of `next/image`, barrel imports (`@mui/icons-material`, `lodash`) | Client JS and image weight — shrink the client boundary, use `next/image`, deep-import (`lodash/<fn>`) or use tree-shakeable `lodash-es` |
 
 ## Ranked bottlenecks
 
@@ -31,5 +31,4 @@ Search the code for these; each is a common React bottleneck:
 | Long task on list render/filter/scroll | Unvirtualized list | Virtualize; `useMemo` the derived data |
 | Scripting dominates on load; first-load JS over ~200 KB gz on the slow route | Bundle bloat | Code-split routes and heavy components, replace heavy deps, trim the client boundary |
 | Network tab: fetch chains firing sequentially (one request per `useEffect` stage) | Data waterfall | Parallelize, prefetch, or move the fetch to a loader / server component |
-| Slow LCP with large image/font transfer | Blocking media | `next/image` or `loading="lazy"` + `srcset`; preload the LCP font and image; `font-display: swap` |
-| Dropped frames on scroll/animation (frames, not long tasks) | DOM/CSS layer | See the DOM/CSS layer in `references/vanilla.md` |
+| Slow LCP with large image/font transfer; dropped frames on scroll/animation | Media & DOM/CSS layer | `next/image` (priority on LCP), or `references/vanilla.md` |

@@ -1,6 +1,6 @@
 ---
 name: web-perf-tuning
-description: "Use when a web app feels slow, heavy, laggy, or janky in normal use (\"se siente pesada\", \"no fluye\", stutters on scroll or input), or the user asks to optimize frontend/UI performance, make an interface more fluid, speed up page load, or cut bundle size. For mature apps of any stack (React/Next, Vue/Nuxt, Angular, Svelte, vanilla): records a baseline first, fixes one dominant bottleneck per lap using per-stack playbooks, and verifies every fix with before/after numbers."
+description: "Optimize slow, laggy, or janky web UIs (React/Next, Vue/Nuxt, Angular, Svelte, vanilla): slow load, scroll/input stutter, or large bundles. Triggers: 'se siente pesada', 'no fluye', 'optimize frontend performance', 'speed up page load', 'cut bundle size'."
 license: MIT
 metadata:
   author: johanruizb, OpenCode
@@ -113,7 +113,7 @@ Done when the user confirms the scenario feels better, or the rank is empty. The
 | `svelte`, `@sveltejs/kit` | `references/svelte.md` |
 | none of the above (server-rendered, htmx, plain JS) | `references/vanilla.md` |
 
-Load exactly one. The **DOM/CSS layer** in `references/vanilla.md` applies to every stack — the framework playbooks point back to it for scroll jank and animation cases instead of repeating it.
+Load the matching framework playbook. Also load `references/vanilla.md` for DOM/CSS, scroll jank, animation, and LCP/media fixes — the framework playbooks link back to it rather than repeating those rules.
 
 ## The ledger
 
